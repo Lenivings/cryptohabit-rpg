@@ -2,4 +2,4 @@
 RPG-гильдия привычек на смарт-контрактах
 
 ## Дизайн
-* **Макет в Figma:** [Открыть макет](https://www.figma.com/design/PILxWq5LfRp2IhqYkbaB7g/CryptoHabitRPG?node-id=0-1&t=WDKayy7JKatPMoZW-1)
+* **Макет в Figma:** [Открыть макет](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-6&t=eU8rumakPKcpEAed-1)
