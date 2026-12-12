@@ -1,4 +1,6 @@
+import { ConnectButton } from '@rainbow-me/rainbowkit'
 import { useState } from 'react'
+import { useAccount } from 'wagmi'
 import QuestBoard from './pages/QuestBoard'
 import JudgePanel from './pages/JudgePanel'
 import Profile from './pages/Profile'
@@ -13,14 +15,27 @@ const pages = [
 ] as const
 
 export default function App() {
-  // выбранный раздел из списка pages, по умолчанию первый
+  const { isConnected, chain } = useAccount()
   const [activePage, setActivePage] = useState<(typeof pages)[number]>(pages[0])
   const Page = activePage.Component
+
+  // выбранная страница открывается на поддерживаемой сети
+  let content = <p>Подключи кошелёк, чтобы вступить в гильдию</p>
+
+  if (isConnected) {
+    content = chain ? <Page /> : <p>Выбери Sepolia или Hardhat, чтобы открыть разделы</p>
+  }
 
   return (
     <>
       <header>
         <p>CryptoHabitRPG</p>
+        <ConnectButton
+          label="Подключить кошелёк"
+          accountStatus="address"
+          showBalance={false}
+        />
+
         <nav aria-label="Разделы проекта">
           {/* нажатие меняет раздел, aria-pressed отмечает выбранную кнопку */}
           {pages.map((page) => (
@@ -36,9 +51,7 @@ export default function App() {
         </nav>
       </header>
 
-      <main>
-        <Page />
-      </main>
+      <main>{content}</main>
     </>
   )
 }
