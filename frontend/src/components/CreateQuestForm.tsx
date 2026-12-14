@@ -2,11 +2,15 @@ import { useState, type FormEvent } from "react";
 import { isAddress, isAddressEqual, parseUnits, type Address } from "viem";
 import { useAccount } from "wagmi";
 import { useCreateQuest } from "../hooks/useCreateQuest";
+import { questCategories, questCategoryLabels } from "../types/quest";
 
 // GOLD хранится в минимальных единицах с 18 знаками после запятой
 const goldDecimals = 18;
 const minStake = parseUnits("10", goldDecimals);
 const maxStake = parseUnits("60000", goldDecimals);
+
+// варианты для формы берутся из того же списка, что и номера сфер
+const categoryOptions = Object.values(questCategories);
 
 export default function CreateQuestForm() {
   const { address } = useAccount();
@@ -24,12 +28,16 @@ export default function CreateQuestForm() {
 
     if (!address || isPending) return;
 
+    // перед новой попыткой очищаются сообщения предыдущей
     reset();
     setValidationError("");
 
     const form = event.currentTarget;
     const data = new FormData(form);
     const description = String(data.get("description") ?? "").trim();
+    const categoryText = String(data.get("category") ?? "");
+
+    // дробную ставку можно ввести через запятую или точку
     const stakeText = String(data.get("stake") ?? "")
       .trim()
       .replace(",", ".");
@@ -40,6 +48,17 @@ export default function CreateQuestForm() {
 
     if (!description) {
       setValidationError("Введи описание квеста.");
+      return;
+    }
+
+    // из формы приходит строка, а контракту нужен номер сферы
+    const category = categoryOptions.find(
+      (value) => String(value) === categoryText,
+    );
+
+    // undefined означает, что сфера не выбрана, а 0 - это Спорт
+    if (category === undefined) {
+      setValidationError("Выбери сферу квеста.");
       return;
     }
 
@@ -64,6 +83,7 @@ export default function CreateQuestForm() {
       return;
     }
 
+    // по правилам квеста можно назначить 3, 5 или 7 судей
     if (![3, 5, 7].includes(judges.length)) {
       setValidationError("Укажи 3, 5 или 7 судей.");
       return;
@@ -82,19 +102,22 @@ export default function CreateQuestForm() {
       return;
     }
 
+    // автор квеста не может быть одним из судей
     if (judges.some((judge) => isAddressEqual(judge, address))) {
       setValidationError("Нельзя назначить себя судьёй своего квеста.");
       return;
     }
 
+    // форма очищается после успешной отправки
     createQuest(
-      { description, stake, deadline: BigInt(deadline), judges },
+      { description, stake, deadline: BigInt(deadline), judges, category },
       { onSuccess: () => form.reset() },
     );
   }
 
   return (
     <form onSubmit={handleSubmit}>
+      {/* поля блокируются, пока запрос в обработке */}
       <fieldset disabled={isPending}>
         <legend>Новый квест</legend>
 
@@ -103,6 +126,23 @@ export default function CreateQuestForm() {
             Описание квеста
             <br />
             <input name="description" required />
+          </label>
+        </p>
+
+        <p>
+          <label>
+            Сфера квеста
+            <br />
+            <select name="category" defaultValue="" required>
+              <option value="" disabled>
+                Выбери сферу
+              </option>
+              {categoryOptions.map((category) => (
+                <option key={category} value={category}>
+                  {questCategoryLabels[category]}
+                </option>
+              ))}
+            </select>
           </label>
         </p>
 

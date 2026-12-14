@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import { formatUnits } from "viem";
-import { questStatuses, type Quest, type QuestStatus } from "../types/quest";
+import {
+  questCategoryLabels,
+  questStatuses,
+  type Quest,
+  type QuestStatus,
+} from "../types/quest";
 
 // подписи состояний из IQuestManager
 const statusLabels: Record<QuestStatus, string> = {
@@ -24,6 +29,10 @@ export default function QuestCard({ quest, children }: QuestCardProps) {
   return (
     <article>
       <h2>{quest.description}</h2>
+
+      {/* номер сферы отображается как название из types/quest */}
+      <p>Сфера: {questCategoryLabels[quest.category]}</p>
+
       <p>Статус: {statusLabels[quest.status]}</p>
       <p>Ставка: {formatUnits(quest.stake, 18)} GOLD</p>
       <p>Срок подачи доказательства: {proofDeadline}</p>
