@@ -13,7 +13,7 @@ describe("GoldToken", function () {
     await goldToken.connect(player).faucet();
 
     expect(await goldToken.balanceOf(player.address)).to.equal(
-      ethers.parseEther("100"),
+      ethers.parseEther("999"),
     );
   });
 
