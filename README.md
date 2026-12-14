@@ -2,7 +2,21 @@
 RPG-гильдия привычек на смарт-контрактах
 
 ## Дизайн
-* **Макет в Figma:** [Открыть макет](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-6&t=eU8rumakPKcpEAed-1)
+
+![CryptoHabitRPG](docs/screens/cover.png)
+
+[Figma: макеты](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-6&t=eU8rumakPKcpEAed-1) · [Кликабельный прототип](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-5&t=ZfcYtPhj1iHKPWkQ-1)
+
+| Доска квестов | Создание квеста |
+|---|---|
+| ![](docs/screens/board.png) | ![](docs/screens/create-quest.png) |
+| **Страница квеста** | **Судейство** |
+| ![](docs/screens/quest.png) | ![](docs/screens/judging.png) |
+| **Голосование судьи** | **Профиль** |
+| ![](docs/screens/vote-modal.png) | ![](docs/screens/profile.png) |
+| **Инвентарь** | |
+| ![](docs/screens/inventory.png) | |
+
 
 ## Сферы квестов
 
