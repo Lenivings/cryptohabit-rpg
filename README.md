@@ -1,6 +1,6 @@
 # cryptohabit-rpg
-RPG-гильдия привычек на смарт-контрактах
 [![CI](https://github.com/Lenivings/cryptohabit-rpg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lenivings/cryptohabit-rpg/actions/workflows/ci.yml)
+RPG-гильдия привычек на смарт-контрактах
 
 ## Дизайн
 
