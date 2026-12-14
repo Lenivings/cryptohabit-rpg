@@ -15,6 +15,15 @@ interface IQuestManager {
         Failed
     }
 
+    /// @notice Сферы квеста.
+    enum Category {
+        Sport,
+        Study,
+        Code,
+        Routine,
+        Focus
+    }
+
     // -------------------------------------------------------------------------
     // Структуры квеста
     // -------------------------------------------------------------------------
@@ -30,6 +39,7 @@ interface IQuestManager {
         uint256 votesFor;
         uint256 votesAgainst;
         Status status;
+        Category category;
     }
 
     // -------------------------------------------------------------------------
@@ -41,7 +51,8 @@ interface IQuestManager {
         uint256 indexed questId,
         address indexed player,
         uint256 stake,
-        uint256 deadline
+        uint256 deadline,
+        Category category
     );
 
     /// @notice При публикации автором квеста доказательства.
@@ -106,7 +117,8 @@ interface IQuestManager {
         string calldata description,
         uint256 stake,
         uint256 deadline,
-        address[] calldata judges
+        address[] calldata judges,
+        Category category
     ) external returns (uint256 questId);
 
     /// @notice Предоставляет доказательство выполнения квеста.
