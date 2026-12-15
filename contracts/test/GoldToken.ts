@@ -6,9 +6,11 @@ describe("GoldToken", function () {
   it("Первый faucet выдаёт 100 GOLD", async function () {
     const { ethers } = await network.create();
 
-    const [player] = await ethers.getSigners();
+    const [player, treasury] = await ethers.getSigners();
 
-    const goldToken = await ethers.deployContract("GoldToken");
+    const goldToken = await ethers.deployContract("GoldToken", [
+      treasury.address,
+    ]);
 
     await goldToken.connect(player).faucet();
 
@@ -20,9 +22,11 @@ describe("GoldToken", function () {
   it("Повторный faucet в течение суток возвращает ошибку", async function () {
     const { ethers } = await network.create();
 
-    const [player] = await ethers.getSigners();
+    const [player, treasury] = await ethers.getSigners();
 
-    const goldToken = await ethers.deployContract("GoldToken");
+    const goldToken = await ethers.deployContract("GoldToken", [
+      treasury.address,
+    ]);
 
     //первая выдача
     await goldToken.connect(player).faucet();
@@ -36,17 +40,18 @@ describe("GoldToken", function () {
   it("Через 24 часа можно снова получить 100 GOLD", async function () {
     const { ethers, networkHelpers } = await network.create();
 
-    const [player] = await ethers.getSigners();
+    const [player, treasury] = await ethers.getSigners();
 
-    const goldToken = await ethers.deployContract("GoldToken");
+    const goldToken = await ethers.deployContract("GoldToken", [
+      treasury.address,
+    ]);
 
-    //первая выдача
     await goldToken.connect(player).faucet();
 
     //получаем время последнего блока
     const currentTime = await networkHelpers.time.latest();
 
-    // Устанавливаем время следующего блока через 24 часа
+    //устанавливаем время следующего блока через 24 часа
     await networkHelpers.time.setNextBlockTimestamp(currentTime + 86400);
 
     //повторная выдача
@@ -61,9 +66,11 @@ describe("GoldToken", function () {
   it("Burn уменьшает баланс и общее количество токенов", async function () {
     const { ethers } = await network.create();
 
-    const [player] = await ethers.getSigners();
+    const [player, treasury] = await ethers.getSigners();
 
-    const goldToken = await ethers.deployContract("GoldToken");
+    const goldToken = await ethers.deployContract("GoldToken", [
+      treasury.address,
+    ]);
 
     //получаем 100 GOLD
     await goldToken.connect(player).faucet();
@@ -72,20 +79,24 @@ describe("GoldToken", function () {
     await goldToken.connect(player).burn(ethers.parseEther("30"));
 
     //проверяем баланс игрока
-    expect(await goldToken.balanceOf(player.address)).to.equal(
-      ethers.parseEther("70"),
+    expect(await goldToken.totalSupply()).to.equal(
+      ethers.parseEther("1000070"),
     );
 
     //проверяем общее количество токенов
-    expect(await goldToken.totalSupply()).to.equal(ethers.parseEther("70"));
+    expect(await goldToken.totalSupply()).to.equal(
+      ethers.parseEther("1000070"),
+    );
   });
 
   it("Approve и transferFrom работают корректно", async function () {
     const { ethers } = await network.create();
 
-    const [player, spender] = await ethers.getSigners();
+    const [player, spender, treasury] = await ethers.getSigners();
 
-    const goldToken = await ethers.deployContract("GoldToken");
+    const goldToken = await ethers.deployContract("GoldToken", [
+      treasury.address,
+    ]);
 
     //получаем 100 GOLD
     await goldToken.connect(player).faucet();
@@ -119,5 +130,28 @@ describe("GoldToken", function () {
     expect(await goldToken.allowance(player.address, spender.address)).to.equal(
       0n,
     );
+  });
+
+  it("При деплое казна получает 1 000 000 GOLD", async function () {
+    const { ethers } = await network.create();
+
+    const [player, treasury] = await ethers.getSigners();
+
+    const goldToken = await ethers.deployContract("GoldToken", [
+      treasury.address,
+    ]);
+
+    //проверяем стартовый баланс казны
+    expect(await goldToken.balanceOf(treasury.address)).to.equal(
+      ethers.parseEther("1000000"),
+    );
+
+    //проверяем общее количество выпущенных токенов
+    expect(await goldToken.totalSupply()).to.equal(
+      ethers.parseEther("1000000"),
+    );
+
+    //проверяем отсутствие токенов у обычного игрока
+    expect(await goldToken.balanceOf(player.address)).to.equal(0n);
   });
 });

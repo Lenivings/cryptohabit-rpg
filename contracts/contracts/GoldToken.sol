@@ -7,12 +7,18 @@ contract GoldToken is ERC20, ERC20Burnable {
     //тут просто задаем время сброса и кол токенов 
     uint256 public constant FAUCET_AMOUNT = 100 * 10 ** 18;
     uint256 public constant FAUCET_COOLDOWN = 1 days;
+    //стартовый размер казны гильдии
+    uint256 public constant INITIAL_TREASURY = 1_000_000 * 10 ** 18;
 
     //запоминаем время след выдачи
     mapping(address => uint256) public nextClaimTime;
     
     //токен и символ
-    constructor() ERC20("Guild Gold", "GOLD") {}
+    ///@notice Создаёт токен и выпускает стартовую казну гильдии.
+    ///@param treasury Адрес первоначального получателя казны.
+    constructor(address treasury) ERC20("Guild Gold", "GOLD") {
+        _mint(treasury, INITIAL_TREASURY);
+    }
 
     //бесплатная выдача игровой валюты
     function faucet() external {
