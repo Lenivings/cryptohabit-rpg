@@ -1,57 +1,173 @@
-import { ConnectButton } from '@rainbow-me/rainbowkit'
-import { useState } from 'react'
-import { useAccount } from 'wagmi'
-import QuestBoard from './pages/QuestBoard'
-import JudgePanel from './pages/JudgePanel'
-import Profile from './pages/Profile'
-import Inventory from './pages/Inventory'
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useState, useSyncExternalStore } from "react";
+import { useAccount } from "wagmi";
+import Inventory from "./pages/Inventory";
+import JudgePanel from "./pages/JudgePanel";
+import Profile from "./pages/Profile";
+import QuestBoard from "./pages/QuestBoard";
+import QuestDetails from "./pages/QuestDetails";
+import "./styles/app-header.css";
 
-// страницы и подписи кнопок в меню
+// порядок вкладок соответствует макету
 const pages = [
-  { label: 'Квесты', Component: QuestBoard },
-  { label: 'Судейство', Component: JudgePanel },
-  { label: 'Профиль', Component: Profile },
-  { label: 'Инвентарь', Component: Inventory },
-] as const
+  { label: "Доска квестов", Component: QuestBoard },
+  { label: "Судейство", Component: JudgePanel },
+  { label: "Инвентарь", Component: Inventory },
+  { label: "Профиль", Component: Profile },
+] as const;
+
+type PageDefinition = (typeof pages)[number];
+
+// переходы по ссылкам и кнопкам браузера отслеживаются по адресу
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function getHash() {
+  return window.location.hash;
+}
 
 export default function App() {
-  const { isConnected, chain } = useAccount()
-  const [activePage, setActivePage] = useState<(typeof pages)[number]>(pages[0])
-  const Page = activePage.Component
+  const { address, isConnected, chain } = useAccount();
+  const [activePage, setActivePage] = useState<PageDefinition>(pages[0]);
+  const hash = useSyncExternalStore(subscribeToHash, getHash);
 
-  // выбранная страница открывается на поддерживаемой сети
-  let content = <p>Подключи кошелёк, чтобы вступить в гильдию</p>
+  // выбранная вкладка запоминается для возврата из квеста
+  const Page = activePage.Component;
+  const questMatch = /^#quest\/([1-9]\d*)$/.exec(hash);
+  const questId = questMatch ? BigInt(questMatch[1]) : null;
+
+  function selectPage(page: PageDefinition) {
+    setActivePage(page);
+
+    // при выборе раздела из адресной строки убирается id открытого квеста
+    if (questId !== null) window.location.hash = "list";
+  }
+
+  let content = <p>Подключи кошелёк, чтобы вступить в гильдию</p>;
 
   if (isConnected) {
-    content = chain ? <Page /> : <p>Выбери Sepolia или Hardhat, чтобы открыть разделы</p>
+    if (!chain) {
+      content = <p>Выбери Sepolia или Hardhat, чтобы открыть разделы</p>;
+    } else if (questId !== null) {
+      content = (
+        <QuestDetails
+          key={`${chain.id}:${address}:${questId}`}
+          questId={questId}
+          onBackToBoard={() => selectPage(pages[0])}
+        />
+      );
+    } else {
+      content = <Page />;
+    }
   }
 
   return (
     <>
-      <header>
-        <p>CryptoHabitRPG</p>
-        <ConnectButton
-          label="Подключить кошелёк"
-          accountStatus="address"
-          showBalance={false}
-        />
+      <header className="app-header">
+        <div className="app-header__inner">
+          <button
+            className="app-header__brand"
+            type="button"
+            onClick={() => selectPage(pages[0])}
+          >
+            CryptoHabitRPG
+          </button>
 
-        <nav aria-label="Разделы проекта">
-          {/* нажатие меняет раздел, aria-pressed отмечает выбранную кнопку */}
-          {pages.map((page) => (
-            <button
-              key={page.label}
-              type="button"
-              aria-pressed={page === activePage}
-              onClick={() => setActivePage(page)}
-            >
-              {page.label}
-            </button>
-          ))}
-        </nav>
+          <nav className="app-header__nav" aria-label="Разделы проекта">
+            {/* активная вкладка выделяется и на странице открытого квеста */}
+            {pages.map((page) => (
+              <button
+                key={page.label}
+                type="button"
+                aria-pressed={page === activePage}
+                onClick={() => selectPage(page)}
+              >
+                {page.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="app-header__wallet">
+            <ConnectButton.Custom>
+              {({
+                account,
+                chain,
+                mounted,
+                authenticationStatus,
+                openConnectModal,
+                openChainModal,
+                openAccountModal,
+              }) => {
+                if (!mounted || authenticationStatus === "loading") return null;
+
+                if (
+                  !account ||
+                  !chain ||
+                  authenticationStatus === "unauthenticated"
+                ) {
+                  return (
+                    <button
+                      className="app-header__wallet-button"
+                      type="button"
+                      onClick={openConnectModal}
+                    >
+                      Подключить кошелёк
+                    </button>
+                  );
+                }
+
+                if (chain.unsupported) {
+                  return (
+                    <button
+                      className="app-header__wallet-button app-header__wallet-button--error"
+                      type="button"
+                      onClick={openChainModal}
+                    >
+                      Сменить сеть
+                    </button>
+                  );
+                }
+
+                // в шапке показывается сокращенный адрес подключенного кошелька
+                const walletLabel = `${account.address.slice(0, 4)}…${account.address.slice(-4)}`;
+                const networkLabel = `Выбрать сеть. Текущая сеть: ${chain.name ?? chain.id}`;
+
+                return (
+                  <>
+                    <button
+                      className="app-header__wallet-button app-header__network-button"
+                      type="button"
+                      onClick={openChainModal}
+                      aria-label={networkLabel}
+                      title={networkLabel}
+                    >
+                      {chain.iconUrl ? (
+                        <img src={chain.iconUrl} alt="" />
+                      ) : (
+                        "Сеть"
+                      )}
+                    </button>
+
+                    <button
+                      className="app-header__wallet-button"
+                      type="button"
+                      onClick={openAccountModal}
+                      aria-label={`Открыть меню кошелька ${walletLabel}`}
+                      title={account.address}
+                    >
+                      {walletLabel}
+                    </button>
+                  </>
+                );
+              }}
+            </ConnectButton.Custom>
+          </div>
+        </div>
       </header>
 
       <main>{content}</main>
     </>
-  )
+  );
 }
