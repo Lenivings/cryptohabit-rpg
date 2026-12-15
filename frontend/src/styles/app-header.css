@@ -1,0 +1,173 @@
+.app-header {
+  border-block-end: 2px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+/* высота шапки вместе с нижней границей составляет 72px */
+.app-header__inner {
+  display: flex;
+  box-sizing: border-box;
+  min-block-size: 70px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding-inline: var(--space-32);
+}
+
+.app-header__brand,
+.app-header__nav button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--pixel);
+  font-size: var(--pixel-size-small);
+  font-weight: 400;
+  line-height: 40px;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.app-header__brand {
+  color: var(--color-neon-cyan);
+  white-space: nowrap;
+}
+
+.app-header__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-32);
+}
+
+.app-header__nav button {
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.app-header__nav button[aria-pressed="true"],
+.app-header__nav button:hover {
+  color: var(--color-ink);
+}
+
+/* ширина блока аккаунта сохраняет положение меню на широком экране */
+.app-header__wallet {
+  display: flex;
+  min-inline-size: 189px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-16);
+}
+
+.app-header__wallet-button {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-block-size: 31px;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) 10px;
+  border: 2px solid var(--color-line);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 15px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-header__wallet-button:hover {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-ink);
+}
+
+.app-header__wallet-button--error {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.app-header__network-button img {
+  display: block;
+  inline-size: 15px;
+  block-size: 15px;
+  object-fit: contain;
+}
+
+.app-header button:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 3px;
+}
+
+/* на средней ширине вкладки переносятся под логотип и кошелек */
+@media (max-width: 1240px) {
+  .app-header__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-8) var(--space-16);
+    padding: 10px clamp(var(--space-16), 3vw, var(--space-32));
+  }
+
+  .app-header__brand {
+    justify-self: start;
+  }
+
+  .app-header__wallet {
+    grid-column: 2;
+    grid-row: 1;
+    min-inline-size: 0;
+  }
+
+  .app-header__nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: var(--space-4) var(--space-16);
+  }
+}
+
+@media (max-width: 760px) {
+  .app-header__nav button {
+    font-size: clamp(11px, 2.2vw, 14px);
+    line-height: 32px;
+  }
+
+  .app-header__wallet-button {
+    min-block-size: 36px;
+  }
+}
+
+/* на телефоне у каждого блока шапки своя строка */
+@media (max-width: 480px) {
+  .app-header__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-header__brand,
+  .app-header__wallet {
+    justify-self: center;
+  }
+
+  .app-header__wallet {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .app-header__nav {
+    grid-row: 3;
+  }
+}
+
+/* в узком окне вкладки располагаются по две в строке */
+@media (max-width: 640px) {
+  .app-header__nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-12);
+  }
+
+  .app-header__nav button {
+    min-block-size: 36px;
+    font-size: clamp(10px, 2.8vw, 14px);
+    line-height: 1.4;
+  }
+}
