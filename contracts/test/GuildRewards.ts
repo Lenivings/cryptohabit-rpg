@@ -165,4 +165,76 @@ describe("GuildRewards", function () {
     //проверяем получение предмета
     expect(await guildRewards.balanceOf(player.address, 1)).to.equal(1n);
   });
+
+  it("Владелец может изменить базовый URI", async function () {
+    const { ethers } = await network.create();
+
+    const [deployer] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const newURI = "https://example.com/metadata/";
+
+    //изменяем URI и проверяем событие
+    await expect(guildRewards.connect(deployer).setBaseURI(newURI))
+      .to.emit(guildRewards, "BaseURIUpdated")
+      .withArgs(newURI);
+
+    //проверяем обновлённые ссылки
+    expect(await guildRewards.uri(1)).to.equal(
+      "https://example.com/metadata/1.json",
+    );
+
+    expect(await guildRewards.uri(20)).to.equal(
+      "https://example.com/metadata/20.json",
+    );
+  });
+
+  it("Посторонний пользователь не может изменить URI", async function () {
+    const { ethers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const baseURI = "http://localhost:5173/metadata/";
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [baseURI]);
+
+    //попытка изменить URI чужим аккаунтом
+    await expect(
+      guildRewards.connect(player).setBaseURI("https://example.com/metadata/"),
+    ).to.be.revertedWith("Only deployer");
+
+    //проверяем, что исходный URI сохранился
+    expect(await guildRewards.uri(1)).to.equal(
+      "http://localhost:5173/metadata/1.json",
+    );
+  });
+
+  it("Некорректный URI отклоняется при деплое и изменении", async function () {
+    const { ethers } = await network.create();
+
+    // Пустой URI при деплое
+    await expect(
+      ethers.deployContract("GuildRewards", [""]),
+    ).to.be.revertedWith("Empty URI");
+
+    // Отсутствует завершающий слеш
+    await expect(
+      ethers.deployContract("GuildRewards", ["http://localhost:5173/metadata"]),
+    ).to.be.revertedWith("Missing trailing slash");
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    // Пустой URI при изменении
+    await expect(guildRewards.setBaseURI("")).to.be.revertedWith("Empty URI");
+
+    // Отсутствует завершающий слеш при изменении
+    await expect(
+      guildRewards.setBaseURI("https://example.com/metadata"),
+    ).to.be.revertedWith("Missing trailing slash");
+  });
 });

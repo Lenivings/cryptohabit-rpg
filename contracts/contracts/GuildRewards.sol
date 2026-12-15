@@ -36,9 +36,13 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
 
     mapping(address => PlayerStats) private playerStats;
 
+    ///@notice Изменение базового адреса метаданных.
+    event BaseURIUpdated(string newBaseURI);
+
     ///@notice Создаёт контракт игровых наград.
     ///@param baseURI Базовый адрес метаданных предметов.
     constructor(string memory baseURI) ERC1155(baseURI) {
+        _validateBaseURI(baseURI);
         deployer = msg.sender;
     }
 
@@ -130,6 +134,19 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         revert("Not implemented");
     }
 
+    ///@notice Изменяет базовый адрес метаданных предметов.
+    ///@dev Доступна только создателю контракта.
+    ///@param newBaseURI Новый базовый адрес с завершающим слешем.
+    function setBaseURI(string calldata newBaseURI) external {
+        require(msg.sender == deployer, "Only deployer");
+
+        _validateBaseURI(newBaseURI);
+
+        _setURI(newBaseURI);
+
+        emit BaseURIUpdated(newBaseURI);
+    }
+
     ///@notice Возвращает ссылку на метаданные предмета.
     ///@param id Идентификатор предмета.
     ///@return Ссылка на JSON-файл предмета.
@@ -156,5 +173,13 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         return
             interfaceId == type(IGuildRewards).interfaceId ||
             super.supportsInterface(interfaceId);
+    }
+
+    ///@notice Проверяет корректность базового URI.
+    function _validateBaseURI(string memory baseURI) internal pure {
+        bytes memory value = bytes(baseURI);
+
+        require(value.length > 0, "Empty URI");
+        require(value[value.length - 1] == "/", "Missing trailing slash");
     }
 }
