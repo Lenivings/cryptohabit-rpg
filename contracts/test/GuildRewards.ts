@@ -23,6 +23,10 @@ describe("GuildRewards", function () {
     expect(await guildRewards.uri(20)).to.equal(
       "http://localhost:5173/metadata/20.json",
     );
+
+    expect(await guildRewards.uri(7)).to.equal(
+      "http://localhost:5173/metadata/7.json",
+    );
   });
 
   it("Обычный игрок не может выпустить NFT", async function () {
@@ -215,12 +219,12 @@ describe("GuildRewards", function () {
   it("Некорректный URI отклоняется при деплое и изменении", async function () {
     const { ethers } = await network.create();
 
-    // Пустой URI при деплое
+    //пустой URI при деплое
     await expect(
       ethers.deployContract("GuildRewards", [""]),
     ).to.be.revertedWith("Empty URI");
 
-    // Отсутствует завершающий слеш
+    //отсутствует завершающий слеш
     await expect(
       ethers.deployContract("GuildRewards", ["http://localhost:5173/metadata"]),
     ).to.be.revertedWith("Missing trailing slash");
@@ -229,10 +233,10 @@ describe("GuildRewards", function () {
       "http://localhost:5173/metadata/",
     ]);
 
-    // Пустой URI при изменении
+    //пустой URI при изменении
     await expect(guildRewards.setBaseURI("")).to.be.revertedWith("Empty URI");
 
-    // Отсутствует завершающий слеш при изменении
+    //отсутствует завершающий слеш при изменении
     await expect(
       guildRewards.setBaseURI("https://example.com/metadata"),
     ).to.be.revertedWith("Missing trailing slash");
