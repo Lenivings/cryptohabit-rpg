@@ -1,0 +1,611 @@
+.quest-details {
+  box-sizing: border-box;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: clamp(var(--space-16), 4vw, var(--space-40));
+  color: var(--color-ink-soft);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.quest-details__back {
+  display: block;
+  inline-size: fit-content;
+  margin-block-end: var(--space-24);
+  color: var(--color-ink-muted);
+  font-family: var(--heading);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 40px;
+  letter-spacing: 0;
+  text-decoration: none;
+}
+
+.quest-details__back:hover {
+  color: var(--color-neon-cyan);
+}
+
+.quest-details__header {
+  margin-block-end: var(--space-24);
+}
+
+.quest-details__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-block-end: var(--space-12);
+}
+
+.quest-details__badge {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-block-size: 27px;
+  align-items: center;
+  padding: var(--space-4) var(--space-8);
+  border: 2px solid currentColor;
+  font-family: var(--heading);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14.5px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.quest-details__badge--sphere {
+  min-block-size: 24px;
+  padding: 0 7.5px;
+  border: 1.5px solid rgb(255 255 255 / 12%);
+  border-radius: 4.5px;
+  background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+  color: var(--color-ink-muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 21px;
+  text-transform: none;
+}
+
+.quest-details__badge--active {
+  color: var(--color-neon-cyan);
+}
+
+.quest-details__badge--voting {
+  color: var(--color-neon-magenta);
+}
+
+.quest-details__badge--completed {
+  color: var(--color-acid);
+}
+
+.quest-details__badge--failed {
+  color: var(--color-danger);
+}
+
+.quest-details__title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  min-block-size: 44px;
+}
+
+/* параметры заголовка берутся из макета страницы квеста */
+.quest-details__header h1 {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--heading);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: 0;
+}
+
+/* наклон применяется к фону и тени плашки */
+.quest-details__stake {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  padding: var(--space-8) var(--space-24);
+  color: var(--color-bg);
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.quest-details__stake::before,
+.quest-details__stake::after {
+  position: absolute;
+  inset: 0 -5px;
+  clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%);
+  content: "";
+}
+
+.quest-details__stake::before {
+  z-index: -2;
+  background: var(--color-neon-cyan);
+  transform: translate(6px, 6px);
+}
+
+.quest-details__stake::after {
+  z-index: -1;
+  background: var(--color-gold);
+}
+
+/* пруф и сроки занимают левую колонку, судьи - правую */
+.quest-details__layout {
+  display: grid;
+  grid-template-areas:
+    "proof judges"
+    "deadlines judges";
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: min-content 1fr;
+  align-items: start;
+  gap: var(--space-24);
+}
+
+.quest-details__proof,
+.quest-details__judges,
+.quest-details__deadlines {
+  min-inline-size: 0;
+  padding: var(--space-24);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.quest-details__proof {
+  grid-area: proof;
+}
+
+.quest-details__judges {
+  grid-area: judges;
+  background: var(--color-surface-raised);
+}
+
+.quest-details__layout .quest-details__judges > h3 {
+  margin: 0 0 var(--space-16);
+  color: var(--color-ink);
+  font-family: var(--heading);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+}
+
+.quest-details__deadlines {
+  grid-area: deadlines;
+  box-sizing: border-box;
+  min-block-size: 192px;
+}
+
+.quest-details__layout h3 {
+  margin: 0 0 var(--space-12);
+  color: var(--color-ink);
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.quest-details__proof > h3,
+.quest-details__deadlines > h3 {
+  margin-block-end: var(--space-16);
+  font-size: 18px;
+  line-height: 36px;
+  letter-spacing: 0;
+}
+
+.quest-details__proof a {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  color: var(--color-neon-cyan);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 15px;
+  letter-spacing: 0;
+  text-decoration: underline;
+}
+
+.quest-details__proof-submitted-at {
+  margin-block-start: var(--space-16);
+  color: var(--color-ink-muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 15px;
+  letter-spacing: 0;
+}
+
+.quest-details__proof form,
+.quest-details__proof > fieldset {
+  margin-block-start: var(--space-16);
+}
+
+.quest-details__proof fieldset {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  margin-inline: 0;
+  padding: var(--space-12);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}
+
+.quest-details__proof legend {
+  padding-inline: var(--space-4);
+}
+
+.quest-details__proof label {
+  display: block;
+}
+
+.quest-details__proof label br {
+  display: none;
+}
+
+.quest-details__proof input {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  margin-block-start: var(--space-6);
+  padding: var(--space-8) 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.quest-details__proof input::placeholder {
+  color: var(--color-placeholder);
+}
+
+.quest-details__proof button,
+.quest-details__finalize button,
+.quest-details__copy-button {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-neon-cyan);
+  color: var(--color-bg);
+  font: inherit;
+  font-family: var(--heading);
+  font-weight: 600;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.quest-details__proof button {
+  margin-block-start: 10px;
+}
+
+.quest-details__proof button + button {
+  margin-inline-start: var(--space-8);
+}
+
+.quest-details button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.quest-details a:focus-visible,
+.quest-details button:focus-visible,
+.quest-details input:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 3px;
+}
+
+.quest-details p[role="status"],
+.quest-details p[role="alert"] {
+  margin-block-start: var(--space-8);
+}
+
+.quest-details p[role="alert"] {
+  color: var(--color-danger);
+}
+
+/* цветные отметки отражают общее число голосов */
+.quest-details__votes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  margin-block-end: var(--space-16);
+}
+
+.quest-details__vote-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.quest-details__vote-marks span {
+  box-sizing: border-box;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 2px solid var(--color-line);
+}
+
+.quest-details__vote-marks [data-vote="for"] {
+  border-color: var(--color-acid);
+  background: var(--color-acid);
+}
+
+.quest-details__vote-marks [data-vote="against"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+}
+
+.quest-details__vote-count {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 15px;
+  letter-spacing: 0;
+}
+
+.quest-details__judges ul {
+  display: grid;
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quest-details__judges li {
+  box-sizing: border-box;
+  display: flex;
+  min-block-size: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding-inline: var(--space-12);
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.quest-details__judge-vote {
+  flex-shrink: 0;
+  padding: 2px var(--space-8);
+  border: 2px solid currentColor;
+  color: var(--color-ink-muted);
+  font-family: var(--heading);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.quest-details__judge-vote[data-vote="for"] {
+  color: var(--color-acid);
+}
+
+.quest-details__judge-vote[data-vote="against"] {
+  border-width: 3px;
+  color: var(--color-danger);
+}
+
+.quest-details__totals {
+  margin: var(--space-16) 0 0;
+  padding-block-start: var(--space-16);
+  border-block-start: 2px solid var(--color-line);
+}
+
+.quest-details__totals div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-12);
+}
+
+.quest-details__totals dt {
+  color: var(--color-ink-muted);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+}
+
+.quest-details__totals dd {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 15px;
+  letter-spacing: 0;
+  text-align: right;
+}
+
+.quest-details__share {
+  margin-block-start: var(--space-16);
+}
+
+.quest-details__copy-button {
+  display: block;
+  inline-size: calc(100% - 4px);
+  min-block-size: 48px;
+  margin-block-end: var(--space-4);
+  padding: var(--space-12) var(--space-24);
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background: var(--color-surface-raised);
+  box-shadow: 4px 4px 0 var(--color-bg);
+  color: var(--color-ink);
+  font: 400 16px / 20px var(--heading);
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.quest-details__copy-button:hover,
+.quest-details__copy-button:focus-visible {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-neon-cyan);
+}
+
+/* линия проходит через центр квадратных отметок */
+.quest-details__timeline {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quest-details__timeline::before {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline: 0;
+  block-size: 2px;
+  background: var(--color-line);
+  content: "";
+}
+
+.quest-details__timeline li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+  padding-block-start: 22px;
+}
+
+.quest-details__timeline li::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 14px;
+  block-size: 14px;
+  background: var(--color-neon-cyan);
+  content: "";
+}
+
+.quest-details__timeline li > span {
+  color: var(--color-ink-muted);
+  font-family: var(--heading);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* средняя отметка располагается по центру шкалы */
+.quest-details__timeline li:nth-child(2):not(:last-child) {
+  text-align: center;
+}
+
+.quest-details__timeline li:nth-child(2):not(:last-child)::before {
+  inset-inline-start: calc(50% - 7px);
+}
+
+.quest-details__timeline li:last-child {
+  text-align: right;
+}
+
+.quest-details__timeline li:last-child::before {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  background: var(--color-neon-magenta);
+  box-shadow: 0 0 12px var(--color-neon-magenta);
+}
+
+.quest-details__timeline strong {
+  color: var(--color-ink);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 15px;
+  letter-spacing: 0;
+}
+
+.quest-details__timeline li:last-child strong {
+  color: var(--color-neon-magenta);
+  font-weight: 700;
+}
+
+.quest-details__finalize {
+  margin-block-start: var(--space-16);
+}
+
+/* в узком окне карточки идут в порядке чтения */
+@media (max-width: 760px) {
+  .quest-details__layout {
+    grid-template-areas:
+      "proof"
+      "judges"
+      "deadlines";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, auto);
+    gap: var(--space-16);
+  }
+}
+
+/* на телефоне отметки соединяются вертикальной линией */
+@media (max-width: 480px) {
+  .quest-details__timeline {
+    grid-auto-flow: row;
+    gap: var(--space-12);
+  }
+
+  .quest-details__timeline::before {
+    display: none;
+  }
+
+  .quest-details__timeline li {
+    gap: var(--space-4);
+    padding-block-start: 0;
+    padding-inline-start: var(--space-24);
+  }
+
+  .quest-details__timeline li:nth-child(2):not(:last-child),
+  .quest-details__timeline li:last-child {
+    text-align: left;
+  }
+
+  .quest-details__timeline li > span {
+    line-height: 16px;
+  }
+
+  .quest-details__timeline li::before,
+  .quest-details__timeline li:nth-child(2):not(:last-child)::before,
+  .quest-details__timeline li:last-child::before {
+    z-index: 1;
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+
+  .quest-details__timeline li:not(:last-child)::after {
+    position: absolute;
+    inset-block: 7px -19px;
+    inset-inline-start: 6px;
+    inline-size: 2px;
+    background: var(--color-line);
+    content: "";
+  }
+}

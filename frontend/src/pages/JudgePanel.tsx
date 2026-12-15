@@ -27,7 +27,7 @@ function JudgingQuest({ id, quest, votingDeadline }: JudgingQuestProps) {
   const hasWebProof = /^https?:\/\//i.test(quest.proofURI);
 
   function handleVote(support: boolean) {
-    // перед отправкой проверяется срок голосования
+    // проверяем дедлайн перед отправкой, даже если страница давно открыта
     const now = BigInt(Math.floor(Date.now() / 1000));
 
     if (now >= votingDeadline) {
@@ -40,6 +40,11 @@ function JudgingQuest({ id, quest, votingDeadline }: JudgingQuestProps) {
 
   return (
     <QuestCard quest={quest}>
+      {/* судья может открыть ту же страницу квеста по его id */}
+      <p>
+        <a href={`#quest/${id}`}>Открыть квест</a>
+      </p>
+
       {quest.proofURI && (
         <p>
           {hasWebProof ? (

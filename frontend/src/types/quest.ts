@@ -45,8 +45,11 @@ export type Quest = {
   category: QuestCategory;
 };
 
-// идентификатор передается отдельно от структуры квеста
+// идентификатор, даты и голоса судей хранятся отдельно от структуры квеста
 export type QuestEntry = {
   id: bigint;
   quest: Quest;
+  createdAt?: bigint;
+  judgeVotes?: Partial<Record<Address, "for" | "against">>;
+  proofSubmittedAt?: bigint;
 };
