@@ -53,9 +53,10 @@ describe("QuestManager", function () {
         await gold.mint(await questManager.getAddress(), amount);
     }
 
-    async function createTestQuest() {
+    async function createTestQuest(judgesCount: number = 3) {
         const {
             ethers,
+            signers,
             player,
             judges,
             gold,
@@ -78,18 +79,22 @@ describe("QuestManager", function () {
             stake("1000")
         );
 
+        const selectedJudges = judges.slice(0, judgesCount);
+
         await questManager.createQuest(
             "Study Solidity",
             questStake,
             deadline,
-            judges.slice(0, 3).map((j: any) => j.address),
+            selectedJudges.map((j: any) => j.address),
             1
         );
 
         return {
             ethers,
+            signers,
             player,
-            signers: await ethers.getSigners(),
+            judges: selectedJudges,
+            gold,
             questManager,
             deadline,
         };
@@ -577,12 +582,6 @@ describe("QuestManager", function () {
 
             expect(await questManager.nextQuestId()).to.equal(4);
 
-            // for (const judge of judges.slice(0, 7)) {
-            //     expect(
-            //         await questManager.getQuestsByJudge(judge.address)
-            //     ).to.have.lengthOf(1);
-            // }
-
             for (let i = 0; i < 7; i++) {
                 const expectedCount = i < 3 ? 3 : i < 5 ? 2 : 1;
 
@@ -685,6 +684,267 @@ describe("QuestManager", function () {
             expect(quest.status).to.equal(1); // ProofSubmitted
         });
     });
+
+
+    // ---------------------------------------------------------------------
+    // Проверка vote
+    // ---------------------------------------------------------------------
+
+    describe("vote validation", function () {
+        it("Should reject vote from non-judge", async function () {
+            const {
+                signers,
+                player,
+                questManager,
+            } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            await expect(
+                questManager.connect(signers[8]).vote(1, true)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "NotJudge"
+            );
+        });
+
+        it("Should reject repeated vote", async function () {
+            const { judges, player, questManager } =
+                await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            await questManager.connect(judges[0]).vote(1, true);
+
+            await expect(
+                questManager.connect(judges[0]).vote(1, false)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "AlreadyVoted"
+            );
+        });
+
+        it("Should reject vote after voting deadline", async function () {
+            const {
+                ethers,
+                judges,
+                player,
+                questManager,
+                deadline,
+            } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                deadline + 2 * 24 * 60 * 60,
+            ]);
+            await ethers.provider.send("evm_mine", []);
+
+            await expect(
+                questManager.connect(judges[0]).vote(1, true)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "VotingDeadlinePassed"
+            );
+        });
+
+        it("Should reject vote on resolved quest", async function () {
+            const { judges, player, questManager } =
+                await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            await questManager.connect(judges[0]).vote(1, true);
+            await questManager.connect(judges[1]).vote(1, true);
+
+            await expect(
+                questManager.connect(judges[2]).vote(1, false)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "WrongStatus"
+            ).withArgs(2);
+        });
+    });
+
+    // ---------------------------------------------------------------------
+    // Успешное голосование
+    // ---------------------------------------------------------------------
+
+    describe("vote success", function () {
+        for (const judgesCount of [3, 5, 7]) {
+            it(`Should resolve quest successfully with ${judgesCount} judges`, async function () {
+                const {
+                    player,
+                    judges,
+                    gold,
+                    questManager,
+                } = await createTestQuest(judgesCount);
+
+                await questManager.connect(player).submitProof(
+                    1,
+                    "ipfs://QmExampleProof"
+                );
+
+                const majority = Math.floor(judgesCount / 2) + 1;
+
+                const playerBalanceBefore =
+                    await gold.balanceOf(player.address);
+
+                const contractBalanceBefore =
+                    await gold.balanceOf(await questManager.getAddress());
+
+                const playerBonus = stake("20");
+                const judgeReward = stake("10");
+
+                for (let i = 0; i < majority; i++) {
+                    const tx = questManager.connect(judges[i]).vote(1, true);
+
+                    if (i === majority - 1) {
+                        await expect(tx)
+                            .to.emit(questManager, "Voted")
+                            .withArgs(1, judges[i].address, true)
+                            .and.to.emit(questManager, "QuestResolved")
+                            .withArgs(1, player.address, true);
+                    } else {
+                        await expect(tx)
+                            .to.emit(questManager, "Voted")
+                            .withArgs(1, judges[i].address, true);
+                    }
+                }
+
+                const quest = await questManager.getQuest(1);
+
+                expect(quest.status).to.equal(2); // Completed
+                expect(quest.votesFor).to.equal(majority);
+                expect(quest.votesAgainst).to.equal(0);
+
+                // Игрок получает ставку и бонус.
+                expect(await gold.balanceOf(player.address)).to.equal(
+                    playerBalanceBefore + stake("100") + playerBonus
+                );
+
+                // Голосовавшие за получают награду.
+                for (let i = 0; i < judgesCount; i++) {
+                    const expectedBalance =
+                        i < majority ? judgeReward : 0n;
+
+                    expect(
+                        await gold.balanceOf(judges[i].address)
+                    ).to.equal(expectedBalance);
+                }
+
+                // Проверяем финансовые обязательства.
+                expect(await questManager.activeStakes()).to.equal(0);
+                expect(await questManager.reservedRewards()).to.equal(0);
+                expect(
+                    await questManager.questReservedRewards(1)
+                ).to.equal(0);
+
+                expect(await gold.balanceOf(await questManager.getAddress()))
+                    .to.equal(
+                        contractBalanceBefore
+                        - stake("100")
+                        - playerBonus
+                        - judgeReward * BigInt(majority)
+                    );
+            });
+        }
+    });
+
+    // ---------------------------------------------------------------------
+    // Неуспешное голосование
+    // ---------------------------------------------------------------------
+
+    describe("vote failure", function () {
+        for (const judgesCount of [3, 5, 7]) {
+            it(`Should fail quest with ${judgesCount} judges`, async function () {
+                const {
+                    player,
+                    judges,
+                    gold,
+                    questManager,
+                } = await createTestQuest(judgesCount);
+
+                await questManager.connect(player).submitProof(
+                    1,
+                    "ipfs://QmExampleProof"
+                );
+
+                const majority = Math.floor(judgesCount / 2) + 1;
+
+                const playerBalanceBefore =
+                    await gold.balanceOf(player.address);
+
+                const contractBalanceBefore =
+                    await gold.balanceOf(await questManager.getAddress());
+
+                const judgeReward = stake("10");
+
+                for (let i = 0; i < majority; i++) {
+                    const tx = questManager.connect(judges[i]).vote(1, false);
+
+                    if (i === majority - 1) {
+                        await expect(tx)
+                            .to.emit(questManager, "Voted")
+                            .withArgs(1, judges[i].address, false)
+                            .and.to.emit(questManager, "QuestResolved")
+                            .withArgs(1, player.address, false);
+                    } else {
+                        await expect(tx)
+                            .to.emit(questManager, "Voted")
+                            .withArgs(1, judges[i].address, false);
+                    }
+                }
+
+                const quest = await questManager.getQuest(1);
+
+                expect(quest.status).to.equal(3); // Failed
+                expect(quest.votesFor).to.equal(0);
+                expect(quest.votesAgainst).to.equal(majority);
+
+                // Игрок теряет ставку.
+                expect(await gold.balanceOf(player.address)).to.equal(
+                    playerBalanceBefore
+                );
+
+                // Голосовавшие против получают награду.
+                for (let i = 0; i < judgesCount; i++) {
+                    const expectedBalance =
+                        i < majority ? judgeReward : 0n;
+
+                    expect(
+                        await gold.balanceOf(judges[i].address)
+                    ).to.equal(expectedBalance);
+                }
+
+                // Ставка остаётся в контракте, резервы освобождаются.
+                expect(await questManager.activeStakes()).to.equal(0);
+                expect(await questManager.reservedRewards()).to.equal(0);
+                expect(
+                    await questManager.questReservedRewards(1)
+                ).to.equal(0);
+
+                expect(await gold.balanceOf(await questManager.getAddress()))
+                    .to.equal(
+                        contractBalanceBefore
+                        - judgeReward * BigInt(majority)
+                    );
+            });
+        }
+    });
+
 
     // ---------------------------------------------------------------------
     // Геттеры

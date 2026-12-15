@@ -42,6 +42,13 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     mapping(address judge => uint256[] questIds) private judgeQuests;
 
     // -------------------------------------------------------------------------
+    // Учет голосов
+    // -------------------------------------------------------------------------
+    
+    mapping(uint256 questId => mapping(address judge => bool)) public hasVoted;
+    mapping(uint256 questId => mapping(address judge => bool)) public votes;
+
+    // -------------------------------------------------------------------------
     // Учет средств
     // -------------------------------------------------------------------------
 
@@ -62,6 +69,60 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     constructor(address goldTokenAddress) {
         if (goldTokenAddress == address(0)) revert InvalidTokenAddress();
         goldToken = IERC20(goldTokenAddress);
+    }
+
+    // -------------------------------------------------------------------------
+    // Вспомогательные функции
+    // -------------------------------------------------------------------------
+
+    /// @notice Завершение квеста.
+    function _resolveQuest(
+        uint256 questId,
+        bool successful
+    ) internal {
+        Quest storage quest = quests[questId];
+
+        // Сначала обновляем состояние и обязательства
+        quest.status = successful ? Status.Completed : Status.Failed;
+
+        activeStakes -= quest.stake;
+
+        uint256 reservedAmount = questReservedRewards[questId];
+
+        reservedRewards -= reservedAmount;
+        questReservedRewards[questId] = 0;
+
+        // При успехе возвращаем ставку и выплачиваем бонус
+        if (successful) {
+            uint256 playerBonus =
+                (quest.stake * PLAYER_BONUS_PERCENT) / 100;
+
+            goldToken.safeTransfer(
+                quest.player,
+                quest.stake + playerBonus
+            );
+        }
+
+        // Выплачиваем награды судьям, поддержавшим большинство
+        uint256 judgeReward =
+            (quest.stake * JUDGE_REWARD_PERCENT) / 100;
+
+        if (judgeReward < MIN_JUDGE_REWARD) {
+            judgeReward = MIN_JUDGE_REWARD;
+        }
+
+        for (uint256 i = 0; i < quest.judges.length; ++i) {
+            address judge = quest.judges[i];
+
+            if (
+                hasVoted[questId][judge] &&
+                votes[questId][judge] == successful
+            ) {
+                goldToken.safeTransfer(judge, judgeReward);
+            }
+        }
+
+        emit QuestResolved(questId, quest.player, successful);
     }
 
     // -------------------------------------------------------------------------
@@ -189,6 +250,66 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     }
 
     // -------------------------------------------------------------------------
+    // Голосование судей
+    // -------------------------------------------------------------------------
+
+    function vote(
+        uint256 questId,
+        bool support
+    ) external override nonReentrant {
+        // Проверка существование квеста
+        if (questId == 0 || questId >= nextQuestId) {
+            revert QuestNotFound();
+        }
+
+        Quest storage quest = quests[questId];
+
+        // Проверка состояния квеста
+        if (quest.status != Status.ProofSubmitted) {
+            revert WrongStatus(quest.status);
+        }
+
+        // Проверка судьи на авторство квеста
+        bool isJudge = false;
+        for (uint256 i = 0; i < quest.judges.length; ++i) {
+            if (quest.judges[i] == msg.sender) {
+                isJudge = true;
+                break;
+            }
+        }
+        if (!isJudge) revert NotJudge();
+
+        // Проверка соблюдения срока голосования
+        if (block.timestamp >= quest.deadline + VOTING_PERIOD) {
+            revert VotingDeadlinePassed();
+        }
+
+        // Проверка повторного голосования
+        if (hasVoted[questId][msg.sender]) {
+            revert AlreadyVoted();
+        }
+
+        hasVoted[questId][msg.sender] = true;
+        votes[questId][msg.sender] = support;
+
+        if (support) {
+            quest.votesFor++;
+        } else {
+            quest.votesAgainst++;
+        }
+
+        emit Voted(questId, msg.sender, support);
+
+        uint256 majority = quest.judges.length / 2 + 1;
+
+        if (quest.votesFor >= majority) {
+            _resolveQuest(questId, true);
+        } else if (quest.votesAgainst >= majority) {
+            _resolveQuest(questId, false);
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Получение информации
     // -------------------------------------------------------------------------
 
@@ -212,15 +333,8 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     }
 
     // -------------------------------------------------------------------------
-    // Заглушки для остальных функций (этап submitProof)
+    // Заглушки для остальных функций (этап vote)
     // -------------------------------------------------------------------------
-
-    function vote(
-        uint256,
-        bool
-    ) external pure override {
-        revert("Not implemented");
-    }
 
     function finalizeQuest(
         uint256
