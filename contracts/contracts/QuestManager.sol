@@ -148,6 +148,47 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     }
 
     // -------------------------------------------------------------------------
+    // Предоставление доказательства
+    // -------------------------------------------------------------------------
+
+    function submitProof(
+        uint256 questId,
+        string calldata proofURI
+    ) external override {
+        // Проверка существования квеста
+        if (questId == 0 || questId >= nextQuestId) {
+            revert QuestNotFound();
+        }
+
+        Quest storage quest = quests[questId];
+
+        // Проверка на владельца квеста
+        if (quest.player != msg.sender) {
+            revert NotQuestCreator();
+        }
+
+        // Проверка состояния квеста
+        if (quest.status != Status.Active) {
+            revert WrongStatus(quest.status);
+        }
+
+        // Проверка соблюдения срока предоставления пруфа
+        if (block.timestamp >= quest.deadline) {
+            revert ProofDeadlinePassed();
+        }
+
+        // Проверка на пустую ссылку
+        if (bytes(proofURI).length == 0) {
+            revert EmptyProofURI();
+        }
+
+        quest.proofURI = proofURI;
+        quest.status = Status.ProofSubmitted;
+
+        emit ProofSubmitted(questId, proofURI);
+    }
+
+    // -------------------------------------------------------------------------
     // Получение информации
     // -------------------------------------------------------------------------
 
@@ -170,16 +211,9 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
         return judgeQuests[judge];
     }
 
-    // -----------------------------------------------------------------------------------
-    // Заглушки для остальных функций (этап createQuest)
-    // -----------------------------------------------------------------------------------
-
-    function submitProof(
-        uint256,
-        string calldata
-    ) external pure override {
-        revert("Not implemented");
-    }
+    // -------------------------------------------------------------------------
+    // Заглушки для остальных функций (этап submitProof)
+    // -------------------------------------------------------------------------
 
     function vote(
         uint256,

@@ -53,6 +53,48 @@ describe("QuestManager", function () {
         await gold.mint(await questManager.getAddress(), amount);
     }
 
+    async function createTestQuest() {
+        const {
+            ethers,
+            player,
+            judges,
+            gold,
+            questManager,
+            deadline,
+        } = await deployFixture();
+
+        const questStake = stake("100");
+
+        await approveStake(
+            gold,
+            player,
+            questManager,
+            questStake
+        );
+
+        await fundTreasury(
+            gold,
+            questManager,
+            stake("1000")
+        );
+
+        await questManager.createQuest(
+            "Study Solidity",
+            questStake,
+            deadline,
+            judges.slice(0, 3).map((j: any) => j.address),
+            1
+        );
+
+        return {
+            ethers,
+            player,
+            signers: await ethers.getSigners(),
+            questManager,
+            deadline,
+        };
+    }
+
     const stake = (amount: string) => BigInt(amount) * 10n ** 18n;
 
     // ---------------------------------------------------------------------
@@ -548,6 +590,99 @@ describe("QuestManager", function () {
                     await questManager.getQuestsByJudge(judges[i].address)
                 ).to.have.lengthOf(expectedCount);
             }
+        });
+    });
+
+    // ---------------------------------------------------------------------
+    // Проверка submitProof
+    // ---------------------------------------------------------------------
+
+    describe("submitProof validation", function () {
+        it("Should reject proof submission by another address", async function () {
+            const { signers, questManager } = await createTestQuest();
+
+            await expect(
+                questManager.connect(signers[1]).submitProof(
+                    1,
+                    "ipfs://QmExampleProof"
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "NotQuestCreator"
+            );
+        });
+
+        it("Should reject empty proof URI", async function () {
+            const { player, questManager } = await createTestQuest();
+
+            await expect(
+                questManager.connect(player).submitProof(1, "")
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "EmptyProofURI"
+            );
+        });
+
+        it("Should reject proof submission after deadline", async function () {
+            const { ethers, player, questManager, deadline } =
+                await createTestQuest();
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                deadline,
+            ]);
+            await ethers.provider.send("evm_mine", []);
+
+            await expect(
+                questManager.connect(player).submitProof(
+                    1,
+                    "ipfs://QmExampleProof"
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "ProofDeadlinePassed"
+            );
+        });
+
+        it("Should reject repeated proof submission", async function () {
+            const { player, questManager } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmFirstProof"
+            );
+
+            await expect(
+                questManager.connect(player).submitProof(
+                    1,
+                    "ipfs://QmSecondProof"
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "WrongStatus"
+            ).withArgs(1);
+        });
+    });
+    
+    // ---------------------------------------------------------------------
+    // Успешное предоставление доказательства
+    // ---------------------------------------------------------------------
+    
+    describe("submitProof success", function () {
+        it("Should submit proof and update quest status", async function () {
+            const { player, questManager } = await createTestQuest();
+
+            const proofURI = "ipfs://QmExampleProof";
+
+            await expect(
+                questManager.connect(player).submitProof(1, proofURI)
+            )
+                .to.emit(questManager, "ProofSubmitted")
+                .withArgs(1, proofURI);
+
+            const quest = await questManager.getQuest(1);
+
+            expect(quest.proofURI).to.equal(proofURI);
+            expect(quest.status).to.equal(1); // ProofSubmitted
         });
     });
 
