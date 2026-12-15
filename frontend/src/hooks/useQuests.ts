@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { isAddressEqual, parseUnits, type Address } from "viem";
 import { useAccount } from "wagmi";
-import { questStatuses, type QuestEntry } from "../types/quest";
+import {
+  questCategories,
+  questStatuses,
+  type QuestEntry,
+} from "../types/quest";
 
 type QuestRole = "player" | "judge";
 
@@ -42,6 +46,7 @@ function getMockQuests(address: Address): QuestEntry[] {
         votesFor: 0n,
         votesAgainst: 0n,
         status: questStatuses.Active,
+        category: questCategories.Sport,
       },
     },
     // два голоса за из трех завершили квест
@@ -57,6 +62,7 @@ function getMockQuests(address: Address): QuestEntry[] {
         votesFor: 2n,
         votesAgainst: 0n,
         status: questStatuses.Completed,
+        category: questCategories.Study,
       },
     },
     // квест провален после дедлайна без пруфа
@@ -72,6 +78,7 @@ function getMockQuests(address: Address): QuestEntry[] {
         votesFor: 0n,
         votesAgainst: 0n,
         status: questStatuses.Failed,
+        category: questCategories.Routine,
       },
     },
     // пруф подан вовремя, голосование еще открыто
@@ -87,6 +94,7 @@ function getMockQuests(address: Address): QuestEntry[] {
         votesFor: 1n,
         votesAgainst: 0n,
         status: questStatuses.ProofSubmitted,
+        category: questCategories.Sport,
       },
     },
   ];

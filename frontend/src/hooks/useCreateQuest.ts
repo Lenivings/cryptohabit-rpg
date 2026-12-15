@@ -4,7 +4,7 @@ import type { Quest } from "../types/quest";
 // параметры создания квеста из интерфейса контракта
 type CreateQuestInput = Pick<
   Quest,
-  "description" | "stake" | "deadline" | "judges"
+  "description" | "stake" | "deadline" | "judges" | "category"
 >;
 
 export function useCreateQuest() {
