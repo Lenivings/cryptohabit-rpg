@@ -6,7 +6,9 @@ RPG-гильдия привычек на смарт-контрактах
 
 ![CryptoHabitRPG](docs/screens/cover.png)
 
-[Figma: макеты](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-6&t=eU8rumakPKcpEAed-1) · [Кликабельный прототип](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-5&t=ZfcYtPhj1iHKPWkQ-1)
+- [Figma: макеты](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-6&t=eU8rumakPKcpEAed-1) 
+- [Кликабельный прототип](https://www.figma.com/design/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=1-5&t=ZfcYtPhj1iHKPWkQ-1)
+- [Кликабельный просмотр логики](https://www.figma.com/proto/MbM8RUy3zKwxGvB4Ci0iKx/CryptoHabitRPG---UI?node-id=347-1586&p=f&viewport=103%2C19%2C0.05&t=77hutX9Rnk6eW8ng-1&scaling=min-zoom&content-scaling=fixed&starting-point-node-id=347%3A2102&show-proto-sidebar=1&page-id=1%3A6): доска → создание → квест → судейство → лут → инвентарь
 
 | Доска квестов                    | Создание квеста                    |
 | -------------------------------- | ---------------------------------- |
