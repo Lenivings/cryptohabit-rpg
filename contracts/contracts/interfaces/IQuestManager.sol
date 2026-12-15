@@ -100,6 +100,7 @@ interface IQuestManager {
     error VotingDeadlineNotPassed(); // Попытка закрыть квест до окончания голосования
 
     error InsufficientBalance(); // Недостаточно средств игрока
+    error InsufficientAllowance(); // Недостаточно разрешения на списание ставки
     error InsufficientTreasury(); // Недостаточно средств казны
 
     // -------------------------------------------------------------------------

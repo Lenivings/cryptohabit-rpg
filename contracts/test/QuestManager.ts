@@ -1,0 +1,589 @@
+import { expect } from "chai";
+import { network } from "hardhat";
+
+describe("QuestManager", function () {
+    async function deployFixture() {
+        const { ethers } = await network.create();
+
+        const signers = await ethers.getSigners();
+
+        const player = signers[0];
+        const judges = signers.slice(1, 8);
+
+        const gold = await ethers.deployContract("MockGoldToken");
+        const questManager = await ethers.deployContract("QuestManager", [
+            await gold.getAddress(),
+        ]);
+
+        const playerTokens = ethers.parseEther("100000");
+
+        await gold.mint(player.address, playerTokens);
+
+        const latestBlock = await ethers.provider.getBlock("latest");
+        const deadline = latestBlock!.timestamp + 3600;
+
+        return {
+            ethers,
+            signers,
+            player,
+            judges,
+            gold,
+            questManager,
+            deadline,
+        };
+    }
+
+    async function approveStake(
+        gold: any,
+        player: any,
+        questManager: any,
+        amount: bigint
+    ) {
+        await gold.connect(player).approve(
+            await questManager.getAddress(),
+            amount
+        );
+    }
+
+    async function fundTreasury(
+        gold: any,
+        questManager: any,
+        amount: bigint
+    ) {
+        await gold.mint(await questManager.getAddress(), amount);
+    }
+
+    const stake = (amount: string) => BigInt(amount) * 10n ** 18n;
+
+    // ---------------------------------------------------------------------
+    // Развертывание
+    // ---------------------------------------------------------------------
+
+    describe("Deployment", function () {
+        it("Should reject zero token address", async function () {
+            const { ethers } = await network.create();
+
+            await expect(
+                ethers.deployContract("QuestManager", [
+                    ethers.ZeroAddress,
+                ])
+            ).to.be.revertedWithCustomError(
+                await ethers.getContractFactory("QuestManager"),
+                "InvalidTokenAddress"
+            );
+        });
+
+        it("Should initialize quest ID with 1", async function () {
+            const { questManager } = await deployFixture();
+
+            expect(await questManager.nextQuestId()).to.equal(1);
+        });
+
+        it("Should have voting period of 2 days", async function () {
+            const { questManager } = await deployFixture();
+
+            expect(await questManager.VOTING_PERIOD()).to.equal(2 * 24 * 60 * 60);
+        });
+    });
+
+    // ---------------------------------------------------------------------
+    // Проверки createQuest
+    // ---------------------------------------------------------------------
+
+    describe("createQuest validation", function () {
+        it("Should reject empty description", async function () {
+            const { player, judges, questManager, deadline } =
+                await deployFixture();
+
+            await expect(
+                questManager.createQuest(
+                    "",
+                    stake("100"),
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "EmptyDescription"
+            );
+        });
+
+        it("Should reject stake below minimum", async function () {
+            const { player, judges, questManager, deadline } =
+                await deployFixture();
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("9"),
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InvalidStake"
+            );
+        });
+
+        it("Should reject stake above maximum", async function () {
+            const { judges, questManager, deadline } =
+                await deployFixture();
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("60001"),
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InvalidStake"
+            );
+        });
+
+        it("Should reject deadline in the past or present", async function () {
+            const { ethers, judges, questManager } =
+                await deployFixture();
+
+            const latestBlock = await ethers.provider.getBlock("latest");
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    latestBlock!.timestamp,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InvalidDeadline"
+            );
+        });
+
+        it("Should reject invalid number of judges", async function () {
+            const { judges, questManager, deadline } =
+                await deployFixture();
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    deadline,
+                    judges.slice(0, 2).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InvalidJudges"
+            );
+        });
+
+        it("Should reject duplicate judges", async function () {
+            const { judges, questManager, deadline } =
+                await deployFixture();
+
+            const judgeAddresses = [
+                judges[0].address,
+                judges[1].address,
+                judges[0].address,
+            ];
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    deadline,
+                    judgeAddresses,
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "DuplicateJudge"
+            ).withArgs(judges[0].address);
+        });
+
+        it("Should reject player as a judge", async function () {
+            const { player, judges, questManager, deadline } =
+                await deployFixture();
+
+            const judgeAddresses = [
+                player.address,
+                judges[0].address,
+                judges[1].address,
+            ];
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    deadline,
+                    judgeAddresses,
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "PlayerCannotBeJudge"
+            );
+        });
+
+        it("Should reject zero address as a judge", async function () {
+            const { ethers, judges, questManager, deadline } =
+                await deployFixture();
+
+            const judgeAddresses = [
+                judges[0].address,
+                judges[1].address,
+                ethers.ZeroAddress,
+            ];
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    deadline,
+                    judgeAddresses,
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InvalidJudges"
+            );
+        });
+    });
+
+    // ---------------------------------------------------------------------
+    // Проверки средств
+    // ---------------------------------------------------------------------
+
+    describe("createQuest funds", function () {
+        it("Should reject insufficient player balance", async function () {
+            const {
+                ethers,
+                signers,
+                judges,
+                gold,
+                questManager,
+                deadline,
+            } = await deployFixture();
+
+            const brokePlayer = signers[8];
+
+            await gold.connect(brokePlayer).getFunction("approve")(
+                await questManager.getAddress(),
+                stake("100")
+            );
+
+            await expect(
+                questManager.connect(brokePlayer).createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InsufficientBalance"
+            );
+        });
+
+        it("Should reject insufficient allowance", async function () {
+            const { player, judges, questManager, deadline } =
+                await deployFixture();
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InsufficientAllowance"
+            );
+        });
+
+        it("Should reject insufficient treasury", async function () {
+            const {
+                player,
+                judges,
+                gold,
+                questManager,
+                deadline,
+            } = await deployFixture();
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                stake("100")
+            );
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    stake("100"),
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InsufficientTreasury"
+            );
+        });
+    });
+
+    // ---------------------------------------------------------------------
+    // Успешное создание квеста
+    // ---------------------------------------------------------------------
+
+    describe("createQuest success", function () {
+        it("Should create quest and update all balances and lists", async function () {
+            const {
+                ethers,
+                player,
+                judges,
+                gold,
+                questManager,
+                deadline,
+            } = await deployFixture();
+
+            const questStake = stake("100");
+            const treasuryAmount = stake("1000");
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                questStake
+            );
+
+            await fundTreasury(
+                gold,
+                questManager,
+                treasuryAmount
+            );
+
+            const playerBalanceBefore =
+                await gold.balanceOf(player.address);
+
+            const contractBalanceBefore =
+                await gold.balanceOf(await questManager.getAddress());
+
+            const tx = await questManager.createQuest(
+                "Study Solidity",
+                questStake,
+                deadline,
+                judges.slice(0, 3).map((j: any) => j.address),
+                1
+            );
+
+            await expect(tx)
+                .to.emit(questManager, "QuestCreated")
+                .withArgs(
+                    1,
+                    player.address,
+                    questStake,
+                    deadline,
+                    1
+                );
+
+            // Проверяем ID
+            expect(await questManager.nextQuestId()).to.equal(2);
+
+            // Проверяем балансы
+            expect(await gold.balanceOf(player.address)).to.equal(
+                playerBalanceBefore - questStake
+            );
+
+            expect(await gold.balanceOf(await questManager.getAddress()))
+                .to.equal(contractBalanceBefore + questStake);
+
+            // Проверяем allowance
+            expect(
+                await gold.allowance(
+                    player.address,
+                    await questManager.getAddress()
+                )
+            ).to.equal(0);
+
+            // Проверяем финансовые обязательства
+            const expectedReserve = stake("50");
+
+            expect(await questManager.activeStakes()).to.equal(questStake);
+            expect(await questManager.reservedRewards()).to.equal(
+                expectedReserve
+            );
+
+            expect(
+                await questManager.questReservedRewards(1)
+            ).to.equal(expectedReserve);
+
+            expect(await questManager.freeTreasury()).to.equal(
+                treasuryAmount - expectedReserve
+            );
+
+            // Проверяем данные квеста
+            const quest = await questManager.getQuest(1);
+
+            expect(quest.player).to.equal(player.address);
+            expect(quest.description).to.equal("Study Solidity");
+            expect(quest.stake).to.equal(questStake);
+            expect(quest.deadline).to.equal(deadline);
+            expect(quest.judges).to.deep.equal(
+                judges.slice(0, 3).map((j: any) => j.address)
+            );
+            expect(quest.proofURI).to.equal("");
+            expect(quest.votesFor).to.equal(0);
+            expect(quest.votesAgainst).to.equal(0);
+            expect(quest.status).to.equal(0);
+            expect(quest.category).to.equal(1);
+
+            // Проверяем список игрока
+            expect(
+                await questManager.getQuestsByPlayer(player.address)
+            ).to.deep.equal([1n]);
+
+            // Проверяем списки судей
+            for (const judge of judges.slice(0, 3)) {
+                expect(
+                    await questManager.getQuestsByJudge(judge.address)
+                ).to.deep.equal([1n]);
+            }
+        });
+
+        it("Should allow minimum stake", async function () {
+            const { player, judges, gold, questManager, deadline } =
+                await deployFixture();
+
+            await approveStake(gold, player, questManager, stake("10"));
+            await fundTreasury(gold, questManager, stake("100"));
+
+            const tx = await questManager.createQuest(
+                "Minimum stake",
+                stake("10"),
+                deadline,
+                judges.slice(0, 3).map((j: any) => j.address),
+                0
+            );
+            await tx.wait();
+
+        });
+
+        it("Should allow maximum stake", async function () {
+            const { player, judges, gold, questManager, deadline } =
+                await deployFixture();
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                stake("60000")
+            );
+
+            await fundTreasury(
+                gold,
+                questManager,
+                stake("100000")
+            );
+
+            const tx = await questManager.createQuest(
+                "Maximum stake",
+                stake("60000"),
+                deadline,
+                judges.slice(0, 3).map((j: any) => j.address),
+                0
+            );
+            await tx.wait();
+
+        });
+
+        it("Should allow 3, 5 and 7 judges", async function () {
+            const { player, judges, gold, questManager, deadline } =
+                await deployFixture();
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                stake("300")
+            );
+
+            await fundTreasury(
+                gold,
+                questManager,
+                stake("10000")
+            );
+
+            for (const count of [3, 5, 7]) {
+                await questManager.createQuest(
+                    `Quest with ${count} judges`,
+                    stake("100"),
+                    deadline,
+                    judges.slice(0, count).map((j: any) => j.address),
+                    1
+                );
+            }
+
+            expect(await questManager.nextQuestId()).to.equal(4);
+
+            // for (const judge of judges.slice(0, 7)) {
+            //     expect(
+            //         await questManager.getQuestsByJudge(judge.address)
+            //     ).to.have.lengthOf(1);
+            // }
+
+            for (let i = 0; i < 7; i++) {
+                const expectedCount = i < 3 ? 3 : i < 5 ? 2 : 1;
+
+                expect(
+                    await questManager.getQuestsByJudge(judges[i].address)
+                ).to.have.lengthOf(expectedCount);
+            }
+        });
+    });
+
+    // ---------------------------------------------------------------------
+    // Геттеры
+    // ---------------------------------------------------------------------
+
+    describe("Getters", function () {
+        it("Should reject non-existent quest", async function () {
+            const { questManager } = await deployFixture();
+
+            await expect(
+                questManager.getQuest(0)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "QuestNotFound"
+            );
+
+            await expect(
+                questManager.getQuest(1)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "QuestNotFound"
+            );
+        });
+
+        it("Should return empty lists for unknown player and judge", async function () {
+            const { signers, questManager } = await deployFixture();
+
+            expect(
+                await questManager.getQuestsByPlayer(signers[8].address)
+            ).to.deep.equal([]);
+
+            expect(
+                await questManager.getQuestsByJudge(signers[9].address)
+            ).to.deep.equal([]);
+        });
+    });
+});
