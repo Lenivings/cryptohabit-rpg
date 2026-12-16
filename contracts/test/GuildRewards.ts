@@ -142,8 +142,8 @@ describe("GuildRewards", function () {
     ).to.be.revertedWith("Already configured");
   });
 
-  it("QuestManager успешно выдаёт NFT игроку", async function () {
-    const { ethers } = await network.create();
+  it("Выдаётся предмет нужной редкости и сферы", async function () {
+    const { ethers, networkHelpers } = await network.create();
 
     const [, player] = await ethers.getSigners();
 
@@ -155,19 +155,45 @@ describe("GuildRewards", function () {
       await guildRewards.getAddress(),
     ]);
 
-    //назначаем управляющий контракт
     await guildRewards.setQuestManager(await mockManager.getAddress());
 
-    //проверяем отсутствие предмета
-    expect(await guildRewards.balanceOf(player.address, 1)).to.equal(0n);
+    //фиксируем значение случайности следующего блока
+    await networkHelpers.setPrevRandao(156n);
 
-    //выдаём награду и проверяем событие
+    //квест №1, категория Sport, редкость Rare
     await expect(mockManager.rewardPlayer(player.address, 1, 0))
       .to.emit(guildRewards, "ItemAwarded")
-      .withArgs(player.address, 1, 1);
+      .withArgs(player.address, 16, 1);
 
-    //проверяем получение предмета
-    expect(await guildRewards.balanceOf(player.address, 1)).to.equal(1n);
+    //проверяем получение Энергоядра
+    expect(await guildRewards.balanceOf(player.address, 16)).to.equal(1n);
+  });
+
+  it("При пустом пуле выбирается предмет той же редкости", async function () {
+    const { ethers, networkHelpers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const mockManager = await ethers.deployContract("MockQuestManager", [
+      await guildRewards.getAddress(),
+    ]);
+
+    await guildRewards.setQuestManager(await mockManager.getAddress());
+
+    //фиксируем выпадение редкого предмета
+    await networkHelpers.setPrevRandao(6n);
+
+    //квест №2, категория Study
+    await expect(mockManager.rewardPlayer(player.address, 2, 1))
+      .to.emit(guildRewards, "ItemAwarded")
+      .withArgs(player.address, 11, 2);
+
+    //проверяем получение Неонового клинка
+    expect(await guildRewards.balanceOf(player.address, 11)).to.equal(1n);
   });
 
   it("Владелец может изменить базовый URI", async function () {
