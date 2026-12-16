@@ -6,6 +6,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 import {IQuestManager} from "./interfaces/IQuestManager.sol";
+import {IGuildRewards} from "./interfaces/IGuildRewards.sol";
 
 /// @title QuestManager
 /// @notice Хранит квесты и реализует создание квестов.
@@ -13,23 +14,28 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     error InvalidTokenAddress();
+    error InvalidGuildRewardsAddress();
+    error DailyVoteLimitExceeded();
 
     // -------------------------------------------------------------------------
     // Константы
     // -------------------------------------------------------------------------
 
     uint256 public constant VOTING_PERIOD = 2 days;
-    uint256 public constant MIN_STAKE = 10 ether;
+    uint256 public constant MIN_STAKE = 30 ether;
     uint256 public constant MAX_STAKE = 60_000 ether;
     uint256 public constant JUDGE_REWARD_PERCENT = 10;
     uint256 public constant PLAYER_BONUS_PERCENT = 20;
     uint256 public constant MIN_JUDGE_REWARD = 3 ether;
+    uint256 public constant DAILY_VOTE_LIMIT = 3; 
+    uint256 public constant TIMEZONE_OFFSET = 8 hours; // UTC+8. Иркутское время
 
     // -------------------------------------------------------------------------
     // Внешние зависимости
     // -------------------------------------------------------------------------
 
     IERC20 public immutable goldToken;
+    IGuildRewards public immutable guildRewards;
 
     // -------------------------------------------------------------------------
     // Хранилище квестов
@@ -45,8 +51,10 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     // Учет голосов
     // -------------------------------------------------------------------------
     
-    mapping(uint256 questId => mapping(address judge => bool)) public hasVoted;
-    mapping(uint256 questId => mapping(address judge => bool)) public votes;
+    mapping(uint256 questId => mapping(address judge => bool)) public hasVoted; // Проголосовал ли вообще.
+    mapping(uint256 questId => mapping(address judge => bool)) public votes; // Голос "За" или "Против".
+    mapping(address judge => mapping(uint256 day => uint256 count)) // Счетчик голосов за день у судьи.
+        public dailyVoteCount;
 
     // -------------------------------------------------------------------------
     // Учет средств
@@ -66,63 +74,20 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     // -------------------------------------------------------------------------
 
     /// @param goldTokenAddress Адрес развернутого контракта GOLD.
-    constructor(address goldTokenAddress) {
-        if (goldTokenAddress == address(0)) revert InvalidTokenAddress();
+    constructor(
+    address goldTokenAddress,
+    address guildRewardsAddress
+    ) {
+        if (goldTokenAddress == address(0)) {
+            revert InvalidTokenAddress();
+        }
+
+        if (guildRewardsAddress == address(0)) {
+            revert InvalidGuildRewardsAddress();
+        }
+
         goldToken = IERC20(goldTokenAddress);
-    }
-
-    // -------------------------------------------------------------------------
-    // Вспомогательные функции
-    // -------------------------------------------------------------------------
-
-    /// @notice Завершение квеста.
-    function _resolveQuest(
-        uint256 questId,
-        bool successful
-    ) internal {
-        Quest storage quest = quests[questId];
-
-        // Сначала обновляем состояние и обязательства
-        quest.status = successful ? Status.Completed : Status.Failed;
-
-        activeStakes -= quest.stake;
-
-        uint256 reservedAmount = questReservedRewards[questId];
-
-        reservedRewards -= reservedAmount;
-        questReservedRewards[questId] = 0;
-
-        // При успехе возвращаем ставку и выплачиваем бонус
-        if (successful) {
-            uint256 playerBonus =
-                (quest.stake * PLAYER_BONUS_PERCENT) / 100;
-
-            goldToken.safeTransfer(
-                quest.player,
-                quest.stake + playerBonus
-            );
-        }
-
-        // Выплачиваем награды судьям, поддержавшим большинство
-        uint256 judgeReward =
-            (quest.stake * JUDGE_REWARD_PERCENT) / 100;
-
-        if (judgeReward < MIN_JUDGE_REWARD) {
-            judgeReward = MIN_JUDGE_REWARD;
-        }
-
-        for (uint256 i = 0; i < quest.judges.length; ++i) {
-            address judge = quest.judges[i];
-
-            if (
-                hasVoted[questId][judge] &&
-                votes[questId][judge] == successful
-            ) {
-                goldToken.safeTransfer(judge, judgeReward);
-            }
-        }
-
-        emit QuestResolved(questId, quest.player, successful);
+        guildRewards = IGuildRewards(guildRewardsAddress);
     }
 
     // -------------------------------------------------------------------------
@@ -279,6 +244,12 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
         }
         if (!isJudge) revert NotJudge();
 
+        // Проверка судьи на соответствующий минимальный уровень (2)
+        (, uint256 level,) = guildRewards.getStats(msg.sender);
+        if (level < 2) {
+            revert InsufficientLevel();
+        }
+
         // Проверка соблюдения срока голосования
         if (block.timestamp >= quest.deadline + VOTING_PERIOD) {
             revert VotingDeadlinePassed();
@@ -289,8 +260,16 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
             revert AlreadyVoted();
         }
 
+        uint256 currentDay = (block.timestamp + TIMEZONE_OFFSET) / 1 days;
+
+        // Проверка превышения лимита голосований в день 
+        if (dailyVoteCount[msg.sender][currentDay] >= DAILY_VOTE_LIMIT) {
+            revert DailyVoteLimitExceeded();
+        }
+
         hasVoted[questId][msg.sender] = true;
         votes[questId][msg.sender] = support;
+        dailyVoteCount[msg.sender][currentDay]++;
 
         if (support) {
             quest.votesFor++;
@@ -302,10 +281,11 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
 
         uint256 majority = quest.judges.length / 2 + 1;
 
-        if (quest.votesFor >= majority) {
-            _resolveQuest(questId, true);
-        } else if (quest.votesAgainst >= majority) {
-            _resolveQuest(questId, false);
+        if (
+            quest.votesFor >= majority ||
+            quest.votesAgainst >= majority
+        ) {
+            _finalizeQuest(questId);
         }
     }
 
@@ -333,13 +313,115 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     }
 
     // -------------------------------------------------------------------------
-    // Заглушки для остальных функций (этап vote)
+    // Завершение квеста
     // -------------------------------------------------------------------------
 
+    /// @notice Определяет результат квеста и выполняет выплаты.
+    /// @dev Внешняя функция finalizeQuest. Вызывается вручную пользователем.
+    /// Использует nonReentrant, поэтому не может вызываться из vote()
     function finalizeQuest(
-        uint256
-    ) external pure override {
-        revert("Not implemented");
+        uint256 questId
+    ) external override nonReentrant {
+        _finalizeQuest(questId); // Вызов внутренней функции
+    }
+
+    /// @dev Внутренняя функция _finalizeQuest без nonReentrant.
+    /// Вызывается из vote()
+    function _finalizeQuest(uint256 questId) internal {
+        if (questId == 0 || questId >= nextQuestId) {
+            revert QuestNotFound();
+        }
+
+        Quest storage quest = quests[questId];
+
+        bool successful;
+        bool payJudges;
+
+        uint256 majority = quest.judges.length / 2 + 1;
+
+        if (quest.status == Status.Active) {
+            // Квест без доказательства можно закрыть после дедлайна.
+            if (block.timestamp < quest.deadline) {
+                revert ProofDeadlineNotPassed();
+            }
+
+            successful = false;
+            payJudges = false;
+        } else if (quest.status == Status.ProofSubmitted) {
+            if (quest.votesFor >= majority) {
+                successful = true;
+                payJudges = true;
+            } else if (quest.votesAgainst >= majority) {
+                successful = false;
+                payJudges = true;
+            } else {
+                // Если большинства нет, ждём окончания периода голосования.
+                if (block.timestamp < quest.deadline + VOTING_PERIOD) {
+                    revert VotingDeadlineNotPassed();
+                }
+
+                successful = false;
+                payJudges = false;
+            }
+        } else {
+            revert WrongStatus(quest.status);
+        }
+
+        // CEI: сначала обновляем состояние и обязательства.
+        quest.status = successful ? Status.Completed : Status.Failed;
+
+        activeStakes -= quest.stake;
+
+        uint256 reservedAmount = questReservedRewards[questId];
+
+        reservedRewards -= reservedAmount;
+        questReservedRewards[questId] = 0;
+
+        // При успехе возвращаем игроку ставку и бонус.
+        if (successful) {
+            uint256 playerBonus =
+                (quest.stake * PLAYER_BONUS_PERCENT) / 100;
+
+            goldToken.safeTransfer(
+                quest.player,
+                quest.stake + playerBonus
+            );
+        }
+
+        // Рассчитываем награду одного судьи.
+        uint256 judgeReward =
+            (quest.stake * JUDGE_REWARD_PERCENT) / 100;
+
+        if (judgeReward < MIN_JUDGE_REWARD) {
+            judgeReward = MIN_JUDGE_REWARD;
+        }
+
+        // Выплачиваем только судьям, проголосовавшим за победившую сторону.
+        if (payJudges) {
+            for (uint256 i = 0; i < quest.judges.length; ++i) {
+                address judge = quest.judges[i];
+
+                if (
+                    hasVoted[questId][judge] &&
+                    votes[questId][judge] == successful
+                ) {
+                    goldToken.safeTransfer(judge, judgeReward);
+                }
+            }
+        }
+
+        // Обновляем характеристики игрока и выдаём награду.
+        if (successful) {
+            guildRewards.rewardPlayer(
+                quest.player,
+                questId,
+                quest.category
+            );
+        } else {
+            guildRewards.penalizePlayer(quest.player);
+        }
+
+        emit QuestResolved(questId, quest.player, successful);
     }
 
     // -------------------------------------------------------------------------

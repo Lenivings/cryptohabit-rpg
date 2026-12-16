@@ -11,8 +11,10 @@ describe("QuestManager", function () {
         const judges = signers.slice(1, 8);
 
         const gold = await ethers.deployContract("MockGoldToken");
+        const guildRewards = await ethers.deployContract("MockGuildRewards");
         const questManager = await ethers.deployContract("QuestManager", [
             await gold.getAddress(),
+            await guildRewards.getAddress(),
         ]);
 
         const playerTokens = ethers.parseEther("100000");
@@ -28,6 +30,7 @@ describe("QuestManager", function () {
             player,
             judges,
             gold,
+            guildRewards,
             questManager,
             deadline,
         };
@@ -60,6 +63,7 @@ describe("QuestManager", function () {
             player,
             judges,
             gold,
+            guildRewards,
             questManager,
             deadline,
         } = await deployFixture();
@@ -95,6 +99,7 @@ describe("QuestManager", function () {
             player,
             judges: selectedJudges,
             gold,
+            guildRewards,
             questManager,
             deadline,
         };
@@ -110,13 +115,46 @@ describe("QuestManager", function () {
         it("Should reject zero token address", async function () {
             const { ethers } = await network.create();
 
-            await expect(
-                ethers.deployContract("QuestManager", [
-                    ethers.ZeroAddress,
-                ])
-            ).to.be.revertedWithCustomError(
-                await ethers.getContractFactory("QuestManager"),
+            const guildRewards = await ethers.deployContract("MockGuildRewards");
+            const questManagerFactory = await ethers.getContractFactory("QuestManager");
+
+            const deployment = questManagerFactory.deploy(
+                ethers.ZeroAddress,
+                await guildRewards.getAddress()
+            );
+
+            await expect(deployment).to.be.revertedWithCustomError(
+                questManagerFactory,
                 "InvalidTokenAddress"
+            );
+        });
+
+        it("Should reject zero GuildRewards address", async function () {
+            const { ethers } = await network.create();
+
+            const gold = await ethers.deployContract("MockGoldToken");
+            const questManagerFactory = await ethers.getContractFactory("QuestManager");
+
+            const deployment = questManagerFactory.deploy(
+                await gold.getAddress(),
+                ethers.ZeroAddress
+            );
+
+            await expect(deployment).to.be.revertedWithCustomError(
+                questManagerFactory,
+                "InvalidGuildRewardsAddress"
+            );
+        });
+
+        it("Should initialize external contract addresses", async function () {
+            const { gold, guildRewards, questManager } = await deployFixture();
+
+            expect(await questManager.goldToken()).to.equal(
+                await gold.getAddress()
+            );
+
+            expect(await questManager.guildRewards()).to.equal(
+                await guildRewards.getAddress()
             );
         });
 
@@ -163,7 +201,7 @@ describe("QuestManager", function () {
             await expect(
                 questManager.createQuest(
                     "Study Solidity",
-                    stake("9"),
+                    stake("29"),
                     deadline,
                     judges.slice(0, 3).map((j: any) => j.address),
                     1
@@ -511,12 +549,12 @@ describe("QuestManager", function () {
             const { player, judges, gold, questManager, deadline } =
                 await deployFixture();
 
-            await approveStake(gold, player, questManager, stake("10"));
+            await approveStake(gold, player, questManager, stake("30"));
             await fundTreasury(gold, questManager, stake("100"));
 
             const tx = await questManager.createQuest(
                 "Minimum stake",
-                stake("10"),
+                stake("30"),
                 deadline,
                 judges.slice(0, 3).map((j: any) => j.address),
                 0
@@ -711,6 +749,49 @@ describe("QuestManager", function () {
             );
         });
 
+        it("Should reject vote from judge with level below 2", async function () {
+            const {
+                judges,
+                player,
+                guildRewards,
+                questManager,
+            } = await createTestQuest();
+
+            await guildRewards.setLevel(judges[0].address, 1);
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            await expect(
+                questManager.connect(judges[0]).vote(1, true)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InsufficientLevel"
+            );
+        });
+
+        it("Should allow vote from judge with level 2", async function () {
+            const {
+                judges,
+                player,
+                guildRewards,
+                questManager,
+            } = await createTestQuest();
+
+            await guildRewards.setLevel(judges[0].address, 2);
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            await expect(
+                questManager.connect(judges[0]).vote(1, true)
+            ).not.to.be.revert;
+        });
+
         it("Should reject repeated vote", async function () {
             const { judges, player, questManager } =
                 await createTestQuest();
@@ -757,6 +838,127 @@ describe("QuestManager", function () {
             );
         });
 
+        it("Should reject the fourth vote in one UTC+8 calendar day", async function () {
+            const {
+                ethers,
+                player,
+                judges,
+                gold,
+                questManager,
+                deadline,
+            } = await deployFixture();
+
+            const questStake = stake("100");
+            const questCount = 4;
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                questStake * BigInt(questCount)
+            );
+
+            await fundTreasury(
+                gold,
+                questManager,
+                stake("1000")
+            );
+
+            // Создаём четыре квеста с одинаковыми судьями.
+            for (let i = 0; i < questCount; i++) {
+                await questManager.createQuest(
+                    `Quest ${i + 1}`,
+                    questStake,
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                );
+
+                await questManager.connect(player).submitProof(
+                    i + 1,
+                    `ipfs://proof-${i + 1}`
+                );
+            }
+
+            // Первые три голоса разрешены.
+            for (let questId = 1; questId <= 3; questId++) {
+                await expect(
+                    questManager.connect(judges[0]).vote(questId, true)
+                ).not.to.be.revert;
+            }
+
+            // Четвёртый голос в тот же календарный день запрещён.
+            await expect(
+                questManager.connect(judges[0]).vote(4, true)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "DailyVoteLimitExceeded"
+            );
+        });
+
+        it("Should reset daily vote limit at the next UTC+8 calendar day", async function () {
+            const {
+                ethers,
+                player,
+                judges,
+                gold,
+                questManager,
+                deadline,
+            } = await deployFixture();
+
+            const questStake = stake("100");
+            const questCount = 4;
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                questStake * BigInt(questCount)
+            );
+
+            await fundTreasury(
+                gold,
+                questManager,
+                stake("1000")
+            );
+
+            for (let i = 0; i < questCount; i++) {
+                await questManager.createQuest(
+                    `Quest ${i + 1}`,
+                    questStake,
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                );
+
+                await questManager.connect(player).submitProof(
+                    i + 1,
+                    `ipfs://proof-${i + 1}`
+                );
+            }
+
+            // Используем три голоса в текущем дне.
+            for (let questId = 1; questId <= 3; questId++) {
+                await questManager.connect(judges[0]).vote(questId, true);
+            }
+
+            // Вычисляем начало следующих суток UTC+8.
+            const latestBlock = await ethers.provider.getBlock("latest");
+            const offset = 8 * 60 * 60;
+            const day = 24 * 60 * 60;
+
+            const nextDay =
+                (Math.floor((latestBlock!.timestamp + offset) / day) + 1)
+                * day - offset;
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [nextDay]);
+
+            // После смены дня голос снова разрешён.
+            await expect(
+                questManager.connect(judges[0]).vote(4, true)
+            ).not.to.be.revert;
+        });
+
         it("Should reject vote on resolved quest", async function () {
             const { judges, player, questManager } =
                 await createTestQuest();
@@ -789,6 +991,7 @@ describe("QuestManager", function () {
                     player,
                     judges,
                     gold,
+                    guildRewards,
                     questManager,
                 } = await createTestQuest(judgesCount);
 
@@ -829,6 +1032,17 @@ describe("QuestManager", function () {
                 expect(quest.status).to.equal(2); // Completed
                 expect(quest.votesFor).to.equal(majority);
                 expect(quest.votesAgainst).to.equal(0);
+
+                // Проверяем вызов GuildRewards.
+                expect(await guildRewards.rewardPlayerCalls()).to.equal(1);
+                expect(await guildRewards.penalizePlayerCalls()).to.equal(0);
+
+                expect(await guildRewards.lastRewardedPlayer()).to.equal(
+                    player.address
+                );
+
+                expect(await guildRewards.lastRewardedQuestId()).to.equal(1);
+                expect(await guildRewards.lastRewardedCategory()).to.equal(1);
 
                 // Игрок получает ставку и бонус.
                 expect(await gold.balanceOf(player.address)).to.equal(
@@ -874,6 +1088,7 @@ describe("QuestManager", function () {
                     player,
                     judges,
                     gold,
+                    guildRewards,
                     questManager,
                 } = await createTestQuest(judgesCount);
 
@@ -914,6 +1129,14 @@ describe("QuestManager", function () {
                 expect(quest.votesFor).to.equal(0);
                 expect(quest.votesAgainst).to.equal(majority);
 
+                // Проверяем вызов GuildRewards.
+                expect(await guildRewards.rewardPlayerCalls()).to.equal(0);
+                expect(await guildRewards.penalizePlayerCalls()).to.equal(1);
+
+                expect(await guildRewards.lastPenalizedPlayer()).to.equal(
+                    player.address
+                );
+
                 // Игрок теряет ставку.
                 expect(await gold.balanceOf(player.address)).to.equal(
                     playerBalanceBefore
@@ -945,6 +1168,131 @@ describe("QuestManager", function () {
         }
     });
 
+    // ---------------------------------------------------------------------
+    // Закрытие квеста без большинства
+    // ---------------------------------------------------------------------
+
+    describe("finalizeQuest timeout", function () {
+        it("Should fail quest when voting period ends without majority", async function () {
+            const {
+                ethers,
+                player,
+                judges,
+                gold,
+                guildRewards,
+                questManager,
+                deadline,
+            } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            const playerBalanceBefore =
+                await gold.balanceOf(player.address);
+
+            const contractBalanceBefore =
+                await gold.balanceOf(await questManager.getAddress());
+
+            const votingDeadline =
+                deadline + Number(await questManager.VOTING_PERIOD());
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                votingDeadline,
+            ]);
+            await ethers.provider.send("evm_mine", []);
+
+            await expect(
+                questManager.finalizeQuest(1)
+            )
+                .to.emit(questManager, "QuestResolved")
+                .withArgs(1, player.address, false);
+
+            const quest = await questManager.getQuest(1);
+
+            expect(quest.status).to.equal(3); // Failed
+
+            // Игрок теряет ставку.
+            expect(await gold.balanceOf(player.address)).to.equal(
+                playerBalanceBefore
+            );
+
+            // Судьи не получают награды.
+            for (const judge of judges) {
+                expect(await gold.balanceOf(judge.address)).to.equal(0);
+            }
+
+            // Ставка остаётся в контракте.
+            expect(await gold.balanceOf(await questManager.getAddress()))
+                .to.equal(contractBalanceBefore);
+
+            // Резервы освобождены.
+            expect(await questManager.activeStakes()).to.equal(0);
+            expect(await questManager.reservedRewards()).to.equal(0);
+            expect(await questManager.questReservedRewards(1)).to.equal(0);
+
+            // Игрок получает штраф, но не награду.
+            expect(await guildRewards.penalizePlayerCalls()).to.equal(1);
+            expect(await guildRewards.rewardPlayerCalls()).to.equal(0);
+        });
+
+        it("Should fail quest when proof was not submitted before deadline", async function () {
+            const {
+                ethers,
+                player,
+                judges,
+                gold,
+                guildRewards,
+                questManager,
+                deadline,
+            } = await createTestQuest();
+
+            const playerBalanceBefore =
+                await gold.balanceOf(player.address);
+
+            const contractBalanceBefore =
+                await gold.balanceOf(await questManager.getAddress());
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                deadline,
+            ]);
+            await ethers.provider.send("evm_mine", []);
+
+            await expect(
+                questManager.finalizeQuest(1)
+            )
+                .to.emit(questManager, "QuestResolved")
+                .withArgs(1, player.address, false);
+
+            const quest = await questManager.getQuest(1);
+
+            expect(quest.status).to.equal(3); // Failed
+
+            // Игрок теряет ставку.
+            expect(await gold.balanceOf(player.address)).to.equal(
+                playerBalanceBefore
+            );
+
+            // Судьи не получают награды.
+            for (const judge of judges) {
+                expect(await gold.balanceOf(judge.address)).to.equal(0);
+            }
+
+            // Ставка остаётся в контракте.
+            expect(await gold.balanceOf(await questManager.getAddress()))
+                .to.equal(contractBalanceBefore);
+
+            // Резервы освобождены.
+            expect(await questManager.activeStakes()).to.equal(0);
+            expect(await questManager.reservedRewards()).to.equal(0);
+            expect(await questManager.questReservedRewards(1)).to.equal(0);
+
+            // Игрок получает штраф, но не награду.
+            expect(await guildRewards.penalizePlayerCalls()).to.equal(1);
+            expect(await guildRewards.rewardPlayerCalls()).to.equal(0);
+        });
+    });
 
     // ---------------------------------------------------------------------
     // Геттеры
