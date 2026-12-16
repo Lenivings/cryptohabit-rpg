@@ -13,6 +13,14 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 ///@notice Управление игровыми предметами и прогрессом персонажа.
 contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
 
+    //редкость игровых предметов
+    ///@notice Уровни редкости предметов.
+    enum Rarity {
+        Common,
+        Rare,
+        Epic
+    }
+
     //роли доступа
 
     ///@notice Роль контракта управления квестами.
@@ -59,6 +67,174 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         _grantRole(QUEST_MANAGER_ROLE, manager);
     }
 
+    ///@notice Генерирует псевдослучайное число для квеста.
+    ///@param player Адрес игрока.
+    ///@param questId Идентификатор квеста.
+    function _generateRandom(
+        address player,
+        uint256 questId
+    ) internal view returns (uint256) {
+        return uint256(
+            keccak256(
+                abi.encode(
+                    block.prevrandao,
+                    questId,
+                    player
+                )
+            )
+        );
+    }
+
+    ///@notice Определяет редкость предмета по случайному числу.
+    ///@param random Сгенерированное псевдослучайное число.
+    ///@return Редкость выпавшего предмета.
+    function _getRarity(uint256 random)
+        internal
+        pure
+        returns (Rarity)
+    {
+        uint256 roll = random % 100;
+
+        if (roll < 60) {
+            return Rarity.Common;
+        }
+
+        if (roll < 90) {
+            return Rarity.Rare;
+        }
+
+        return Rarity.Epic;
+    }
+
+    ///@notice Возвращает пул обычных предметов.
+    ///@param category Сфера квеста.
+    function _getCommonPool(IQuestManager.Category category)
+        internal
+        pure
+        returns (uint256[3] memory)
+    {
+        if (category == IQuestManager.Category.Sport) {
+            return [uint256(9), 10, 0];
+        }
+
+        if (category == IQuestManager.Category.Study) {
+            return [uint256(3), 7, 8];
+        }
+
+        if (category == IQuestManager.Category.Code) {
+            return [uint256(5), 0, 0];
+        }
+
+        if (category == IQuestManager.Category.Routine) {
+            return [uint256(2), 4, 6];
+        }
+
+        // Focus
+        return [uint256(1), 0, 0];
+    }
+
+    ///@notice Возвращает пул редких предметов.
+    ///@param category Сфера квеста.
+    function _getRarePool(IQuestManager.Category category)
+        internal
+        pure
+        returns (uint256[3] memory)
+    {
+        if (category == IQuestManager.Category.Sport) {
+            return [uint256(16), 0, 0];
+        }
+
+        if (category == IQuestManager.Category.Study) {
+            return [uint256(0), 0, 0];
+        }
+
+        if (category == IQuestManager.Category.Code) {
+            return [uint256(12), 15, 0];
+        }
+
+        if (category == IQuestManager.Category.Routine) {
+            return [uint256(13), 0, 0];
+        }
+
+        // Focus
+        return [uint256(11), 14, 0];
+    }
+
+    ///@notice Возвращает пул эпических предметов.
+    ///@param category Сфера квеста.
+    function _getEpicPool(IQuestManager.Category category)
+        internal
+        pure
+        returns (uint256[3] memory)
+    {
+        if (category == IQuestManager.Category.Code) {
+            return [uint256(18), 19, 20];
+        }
+
+        if (category == IQuestManager.Category.Routine) {
+            return [uint256(17), 18, 20];
+        }
+
+        // Универсальные предметы для Sport, Study и Focus
+        return [uint256(18), 20, 0];
+    }
+
+    ///@notice Возвращает пул предметов по редкости и сфере.
+    function _getPool(
+        Rarity rarity,
+        IQuestManager.Category category
+    ) internal pure returns (uint256[3] memory) {
+        if (rarity == Rarity.Common) {
+            return _getCommonPool(category);
+        }
+
+        if (rarity == Rarity.Rare) {
+            return _getRarePool(category);
+        }
+
+        return _getEpicPool(category);
+    }
+
+    ///@notice Выбирает предмет из всей категории редкости.
+    function _getFallbackItem(
+        Rarity rarity,
+        uint256 random
+    ) internal pure returns (uint256) {
+        if (rarity == Rarity.Common) {
+            return 1 + (random % 10);
+        }
+
+        if (rarity == Rarity.Rare) {
+            return 11 + (random % 6);
+        }
+
+        return 17 + (random % 4);
+    }
+
+    ///@notice Выбирает случайный предмет из подходящего пула.
+    function _selectItem(
+        Rarity rarity,
+        IQuestManager.Category category,
+        uint256 random
+    ) internal pure returns (uint256) {
+        uint256[3] memory pool = _getPool(rarity, category);
+
+        uint256 count = 0;
+
+        //считаем количество доступных предметов
+        while (count < pool.length && pool[count] != 0) {
+            count++;
+        }
+
+        //если пул пуст, выбираем любой предмет этой редкости
+        if (count == 0) {
+            return _getFallbackItem(rarity, random);
+        }
+
+        //выбираем случайный предмет
+        return pool[random % count];
+    }
+
     ///@notice Выпускает один игровой предмет и передаёт его игроку.
     ///@param player Адрес игрока.
     ///@param itemId Идентификатор предмета.
@@ -84,8 +260,14 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         IQuestManager.Category category
     ) external override onlyRole(QUEST_MANAGER_ROLE) {
 
-        //TODO #31: выбор предмета по редкости и сфере
-        uint256 itemId = 1;
+        //генерируем псевдослучайное число
+        uint256 random = _generateRandom(player, questId);
+
+        //определяем редкость предмета
+        Rarity rarity = _getRarity(random);
+
+        //выбираем предмет с учётом сферы квеста
+        uint256 itemId = _selectItem(rarity, category, random / 100);
 
         //TODO #32: начисление XP и восстановление HP
 
