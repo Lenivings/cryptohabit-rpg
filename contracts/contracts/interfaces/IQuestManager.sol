@@ -96,6 +96,7 @@ interface IQuestManager {
     error EmptyDescription();
     error EmptyProofURI();
 
+    error ProofDeadlineNotPassed(); // Попытка закрыть тест до выхода дедлайна 
     error ProofDeadlinePassed(); // Попытка загрузки доказательства после дедлайна
     error VotingDeadlineNotPassed(); // Попытка закрыть квест до окончания голосования
     error VotingDeadlinePassed();
@@ -103,6 +104,7 @@ interface IQuestManager {
     error InsufficientBalance(); // Недостаточно средств игрока
     error InsufficientAllowance(); // Недостаточно разрешения на списание ставки
     error InsufficientTreasury(); // Недостаточно средств казны
+    error InsufficientLevel();
 
     // -------------------------------------------------------------------------
     // Функции
