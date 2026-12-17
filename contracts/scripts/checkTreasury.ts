@@ -1,46 +1,62 @@
-// ВСПОМОГАТЕЛЬНЫЙ СКРИПТ ДЛЯ ПРОВЕРКИ БАЛАНСА КАЗНЫ QuestManager
 import { network } from "hardhat";
+import { readFile } from "node:fs/promises";
 
 async function main() {
-    const { ethers } = await network.create();
+  const { ethers } = await network.create();
 
-    const goldTokenAddress =
-        "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+  // Получаем идентификатор текущей сети.
+  const { chainId } = await ethers.provider.getNetwork();
 
-    const questManagerAddress =
-        "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0";
+  // Загружаем адреса контрактов из результатов деплоя Ignition.
+  const addresses = JSON.parse(
+    await readFile(
+      new URL(
+        `../ignition/deployments/chain-${chainId}/deployed_addresses.json`,
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
 
-    // Получаем экземпляры контрактов.
-    const gold = await ethers.getContractAt(
-        "GoldToken",
-        goldTokenAddress
-    );
+  const goldTokenAddress = addresses["GoldTokenModule#GoldToken"];
+  const questManagerAddress = addresses["GameModule#QuestManager"];
 
-    const questManager = await ethers.getContractAt(
-        "QuestManager",
-        questManagerAddress
-    );
+  // Проверяем наличие адресов.
+  if (!goldTokenAddress || !questManagerAddress) {
+    throw new Error("Сначала выполните деплой GameModule");
+  }
 
-    // 1. Проверяем фактический баланс QuestManager.
-    const balance = await gold.balanceOf(questManagerAddress);
+  // Получаем экземпляры контрактов.
+  const gold = await ethers.getContractAt("GoldToken", goldTokenAddress);
 
-    console.log(
-        "QuestManager treasury:",
-        ethers.formatEther(balance),
-        "GOLD"
-    );
+  const questManager = await ethers.getContractAt(
+    "QuestManager",
+    questManagerAddress,
+  );
 
-    // 2. Проверяем свободную казну.
-    const freeTreasury = await questManager.freeTreasury();
+  // Получаем аккаунт первоначальной казны.
+  const [, treasury] = await ethers.getSigners();
 
-    console.log(
-        "Free treasury:",
-        ethers.formatEther(freeTreasury),
-        "GOLD"
-    );
+  // Проверяем балансы.
+  const balance = await gold.balanceOf(questManagerAddress);
+  const freeTreasury = await questManager.freeTreasury();
+  const remainingBalance = await gold.balanceOf(treasury.address);
+
+  console.log("GoldToken:", goldTokenAddress);
+  console.log("QuestManager:", questManagerAddress);
+
+  console.log("QuestManager treasury:", ethers.formatEther(balance), "GOLD");
+
+  console.log("Free treasury:", ethers.formatEther(freeTreasury), "GOLD");
+
+  console.log(
+    "Account 1 balance:",
+    ethers.formatEther(remainingBalance),
+    "GOLD",
+  );
 }
 
 main().catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
+  console.error(error);
+  process.exitCode = 1;
 });
