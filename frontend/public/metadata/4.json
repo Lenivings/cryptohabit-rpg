@@ -1,0 +1,19 @@
+{
+  "name": "Кофе рассвета",
+  "description": "Для тех, кто начинает раньше солнца.",
+  "image": "/metadata/images/4.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Режим"
+    },
+    {
+      "trait_type": "Энергия",
+      "value": 3
+    }
+  ]
+}

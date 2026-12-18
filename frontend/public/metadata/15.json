@@ -1,0 +1,23 @@
+{
+  "name": "Дискета сохранения",
+  "description": "Твой прогресс здесь в безопасности. Продолжай.",
+  "image": "/metadata/images/15.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Редкая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Код"
+    },
+    {
+      "trait_type": "Кодинг",
+      "value": 4
+    },
+    {
+      "trait_type": "Дисциплина",
+      "value": 4
+    }
+  ]
+}

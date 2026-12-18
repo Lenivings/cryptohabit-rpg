@@ -1,0 +1,23 @@
+{
+  "name": "Щит Дисциплины",
+  "description": "Отражает любые отговорки.",
+  "image": "/metadata/images/17.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Эпическая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Режим"
+    },
+    {
+      "trait_type": "Дисциплина",
+      "value": 10
+    },
+    {
+      "trait_type": "Сила воли",
+      "value": 5
+    }
+  ]
+}

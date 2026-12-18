@@ -1,0 +1,23 @@
+{
+  "name": "Драконье яйцо",
+  "description": "Вылупится после сотни сдержанных обещаний.",
+  "image": "/metadata/images/20.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Эпическая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Любая"
+    },
+    {
+      "trait_type": "Сила воли",
+      "value": 10
+    },
+    {
+      "trait_type": "Удача",
+      "value": 5
+    }
+  ]
+}

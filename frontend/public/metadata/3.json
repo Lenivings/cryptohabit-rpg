@@ -1,0 +1,23 @@
+{
+  "name": "Песочные часы дедлайна",
+  "description": "Песок сыплется вверх, если не откладывать на потом.",
+  "image": "/metadata/images/3.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Учёба"
+    },
+    {
+      "trait_type": "Мудрость",
+      "value": 2
+    },
+    {
+      "trait_type": "Дисциплина",
+      "value": 1
+    }
+  ]
+}

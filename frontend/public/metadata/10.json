@@ -1,0 +1,19 @@
+{
+  "name": "Железная гантель",
+  "description": "Сначала тяжело. С каждой неделей легче.",
+  "image": "/metadata/images/10.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Спорт"
+    },
+    {
+      "trait_type": "Сила",
+      "value": 3
+    }
+  ]
+}

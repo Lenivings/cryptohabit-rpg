@@ -1,0 +1,19 @@
+{
+  "name": "Сапоги шагов",
+  "description": "Десять тысяч шагов ощущаются как пять.",
+  "image": "/metadata/images/9.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Спорт"
+    },
+    {
+      "trait_type": "Выносливость",
+      "value": 3
+    }
+  ]
+}
