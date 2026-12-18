@@ -267,4 +267,284 @@ describe("GuildRewards", function () {
       guildRewards.setBaseURI("https://example.com/metadata"),
     ).to.be.revertedWith("Missing trailing slash");
   });
+
+  it("Успешный квест на первом уровне даёт 49 XP", async function () {
+    const { ethers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const mockManager = await ethers.deployContract("MockQuestManager", [
+      await guildRewards.getAddress(),
+    ]);
+
+    await guildRewards.setQuestManager(await mockManager.getAddress());
+
+    //успешно выполняем квест и проверяем событие
+    await expect(mockManager.rewardPlayer(player.address, 1, 0))
+      .to.emit(guildRewards, "StatsChanged")
+      .withArgs(player.address, 0n, 49n, 100n, 100n, 1n, 1n);
+
+    //получаем обновлённые характеристики
+    const [xp, level, hp] = await guildRewards.getStats(player.address);
+
+    expect(xp).to.equal(49n);
+    expect(level).to.equal(1n);
+    expect(hp).to.equal(100n);
+  });
+
+  it("Провал на 11 уровне списывает 25 XP и понижает уровень", async function () {
+    const { ethers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const mockManager = await ethers.deployContract("MockQuestManager", [
+      await guildRewards.getAddress(),
+    ]);
+
+    await guildRewards.setQuestManager(await mockManager.getAddress());
+
+    //прокачиваем игрока до 11 уровня
+    for (let i = 1; i <= 23; i++) {
+      await mockManager.rewardPlayer(player.address, i, 0);
+    }
+
+    //проверяем характеристики до провала
+    const [oldXP, oldLevel, oldHP] = await guildRewards.getStats(
+      player.address,
+    );
+
+    expect(oldXP).to.equal(1012n);
+    expect(oldLevel).to.equal(11n);
+    expect(oldHP).to.equal(100n);
+
+    //проваливаем квест и проверяем событие
+    await expect(mockManager.penalizePlayer(player.address))
+      .to.emit(guildRewards, "StatsChanged")
+      .withArgs(player.address, 1012n, 987n, 100n, 80n, 11n, 10n);
+
+    //проверяем характеристики после провала
+    const [xp, level, hp] = await guildRewards.getStats(player.address);
+
+    expect(xp).to.equal(987n);
+    expect(level).to.equal(10n);
+    expect(hp).to.equal(80n);
+  });
+
+  it("При 0 HP успешный квест даёт 1 XP и восстанавливает 10 HP", async function () {
+    const { ethers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const mockManager = await ethers.deployContract("MockQuestManager", [
+      await guildRewards.getAddress(),
+    ]);
+
+    await guildRewards.setQuestManager(await mockManager.getAddress());
+
+    //пять провалов обнуляют здоровье
+    for (let i = 0; i < 5; i++) {
+      await mockManager.penalizePlayer(player.address);
+    }
+
+    //проверяем состояние игрока
+    const [oldXP, oldLevel, oldHP] = await guildRewards.getStats(
+      player.address,
+    );
+
+    expect(oldXP).to.equal(0n);
+    expect(oldLevel).to.equal(1n);
+    expect(oldHP).to.equal(0n);
+
+    //успешно выполняем квест
+    await expect(mockManager.rewardPlayer(player.address, 1, 0))
+      .to.emit(guildRewards, "StatsChanged")
+      .withArgs(player.address, 0n, 1n, 0n, 10n, 1n, 1n);
+
+    //проверяем начисление минимальной награды
+    const [xp, level, hp] = await guildRewards.getStats(player.address);
+
+    expect(xp).to.equal(1n);
+    expect(level).to.equal(1n);
+    expect(hp).to.equal(10n);
+  });
+
+  it("Провал при 10 HP оставляет 0 HP без ухода в минус", async function () {
+    const { ethers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const mockManager = await ethers.deployContract("MockQuestManager", [
+      await guildRewards.getAddress(),
+    ]);
+
+    await guildRewards.setQuestManager(await mockManager.getAddress());
+
+    //обнуляем здоровье
+    for (let i = 0; i < 5; i++) {
+      await mockManager.penalizePlayer(player.address);
+    }
+
+    //восстанавливаем 10 HP
+    await mockManager.rewardPlayer(player.address, 1, 0);
+
+    const [, , oldHP] = await guildRewards.getStats(player.address);
+
+    expect(oldHP).to.equal(10n);
+
+    //получаем штраф в 20 HP
+    await mockManager.penalizePlayer(player.address);
+
+    const [xp, level, hp] = await guildRewards.getStats(player.address);
+
+    expect(xp).to.equal(1n);
+    expect(level).to.equal(1n);
+    expect(hp).to.equal(0n);
+
+    //повторный штраф при нулевом здоровье
+    await mockManager.penalizePlayer(player.address);
+
+    const [, , finalHP] = await guildRewards.getStats(player.address);
+
+    expect(finalHP).to.equal(0n);
+  });
+
+  it("Посторонний пользователь не может штрафовать игрока", async function () {
+    const { ethers } = await network.create();
+
+    const [, player, attacker] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const role = await guildRewards.QUEST_MANAGER_ROLE();
+
+    //посторонний пользователь пытается оштрафовать игрока
+    await expect(guildRewards.connect(attacker).penalizePlayer(player.address))
+      .to.be.revertedWithCustomError(
+        guildRewards,
+        "AccessControlUnauthorizedAccount",
+      )
+      .withArgs(attacker.address, role);
+
+    //проверяем, что характеристики не изменились
+    const [xp, level, hp] = await guildRewards.getStats(player.address);
+
+    expect(xp).to.equal(0n);
+    expect(level).to.equal(1n);
+    expect(hp).to.equal(100n);
+  });
+
+  it("previewRewards учитывает текущее HP и совпадает с наградой", async function () {
+    const { ethers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const mockManager = await ethers.deployContract("MockQuestManager", [
+      await guildRewards.getAddress(),
+    ]);
+
+    await guildRewards.setQuestManager(await mockManager.getAddress());
+
+    //проверяем награду при полном здоровье
+    const [fullReward] = await guildRewards.previewRewards(player.address);
+
+    expect(fullReward).to.equal(49n);
+
+    //снижаем здоровье до 80 HP
+    await mockManager.penalizePlayer(player.address);
+
+    const [oldXP, , oldHP] = await guildRewards.getStats(player.address);
+
+    expect(oldHP).to.equal(80n);
+
+    //получаем предварительный расчёт награды
+    const [rewardXP] = await guildRewards.previewRewards(player.address);
+
+    expect(rewardXP).to.equal(39n);
+
+    //выполняем квест
+    await mockManager.rewardPlayer(player.address, 1, 0);
+
+    const [newXP, , newHP] = await guildRewards.getStats(player.address);
+
+    //сравниваем прогноз с фактической наградой
+    expect(newXP - oldXP).to.equal(rewardXP);
+    expect(newHP).to.equal(90n);
+  });
+
+  it("previewRewards совпадает со штрафом независимо от HP", async function () {
+    const { ethers } = await network.create();
+
+    const [, player] = await ethers.getSigners();
+
+    const guildRewards = await ethers.deployContract("GuildRewards", [
+      "http://localhost:5173/metadata/",
+    ]);
+
+    const mockManager = await ethers.deployContract("MockQuestManager", [
+      await guildRewards.getAddress(),
+    ]);
+
+    await guildRewards.setQuestManager(await mockManager.getAddress());
+
+    //прокачиваем игрока до 11 уровня
+    for (let i = 1; i <= 24; i++) {
+      await mockManager.rewardPlayer(player.address, i, 0);
+    }
+
+    //получаем размер штрафа при 100 HP
+    const [, fullPenalty] = await guildRewards.previewRewards(player.address);
+
+    expect(fullPenalty).to.equal(25n);
+
+    //снижаем здоровье до 80 HP
+    await mockManager.penalizePlayer(player.address);
+
+    const [oldXP, oldLevel, oldHP] = await guildRewards.getStats(
+      player.address,
+    );
+
+    expect(oldXP).to.equal(1012n);
+    expect(oldLevel).to.equal(11n);
+    expect(oldHP).to.equal(80n);
+
+    //проверяем независимость штрафа от здоровья
+    const [, penaltyXP] = await guildRewards.previewRewards(player.address);
+
+    expect(penaltyXP).to.equal(fullPenalty);
+
+    //проваливаем ещё один квест
+    await mockManager.penalizePlayer(player.address);
+
+    const [newXP, newLevel, newHP] = await guildRewards.getStats(
+      player.address,
+    );
+
+    //сравниваем прогноз с фактическим штрафом
+    expect(oldXP - newXP).to.equal(penaltyXP);
+    expect(newXP).to.equal(987n);
+    expect(newLevel).to.equal(10n);
+    expect(newHP).to.equal(60n);
+  });
 });
