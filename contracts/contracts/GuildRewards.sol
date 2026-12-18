@@ -37,6 +37,40 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
 
     uint256 public constant MAX_HP = 100;
 
+    //параметры игровой прогрессии
+
+    uint256 public constant XP_PER_LEVEL = 100;
+    uint256 public constant HP_REWARD = 10;
+    uint256 public constant HP_PENALTY = 20;
+    uint256 public constant MIN_XP_REWARD = 1;
+
+    //параметры рейтинговой системы Эло
+
+    uint256 public constant ELO_K = 50;
+    uint256 public constant ELO_SCALE = 10_000;
+
+    //коэффициенты Эло для уровней 1–18+
+    uint16[18] private eloTable = [
+        uint16(32),    // Уровень 1
+        56,            // Уровень 2
+        99,            // Уровень 3
+        175,           // Уровень 4
+        307,           // Уровень 5
+        532,           // Уровень 6
+        909,           // Уровень 7
+        1510,          // Уровень 8
+        2403,          // Уровень 9
+        3599,          // Уровень 10
+        5000,          // Уровень 11
+        6401,          // Уровень 12
+        7597,          // Уровень 13
+        8490,          // Уровень 14
+        9091,          // Уровень 15
+        9468,          // Уровень 16
+        9693,          // Уровень 17
+        9825           // Уровень 18+
+    ];
+
     struct PlayerStats {
         uint256 xp;
         uint256 lostHP;
@@ -65,6 +99,89 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         questManager = manager;
 
         _grantRole(QUEST_MANAGER_ROLE, manager);
+    }
+
+    ///@notice Возвращает коэффициент Эло для уровня игрока.
+    ///@param level Текущий уровень персонажа.
+    function _getEloCoefficient(uint256 level)
+        internal
+        view
+        returns (uint256)
+    {
+        if (level >= eloTable.length) {
+            return eloTable[eloTable.length - 1];
+        }
+
+        return eloTable[level - 1];
+    }
+
+    ///@notice Рассчитывает награду и штраф по системе Эло.
+    ///@param xp Текущий опыт игрока.
+    ///@param level Текущий уровень игрока.
+    ///@param hp Здоровье игрока до восстановления.
+    function _calculateRewards(
+        uint256 xp,
+        uint256 level,
+        uint256 hp
+    ) internal view returns (
+        uint256 rewardXP,
+        uint256 penaltyXP
+    ) {
+        uint256 expected = _getEloCoefficient(level);
+
+        rewardXP =
+            ELO_K * (ELO_SCALE - expected) * hp /
+            (ELO_SCALE * MAX_HP);
+
+        if (rewardXP < MIN_XP_REWARD) {
+            rewardXP = MIN_XP_REWARD;
+        }
+
+        penaltyXP = ELO_K * expected / ELO_SCALE;
+
+        if (penaltyXP > xp) {
+            penaltyXP = xp;
+        }
+    }
+
+    ///@notice Обновляет характеристики игрока по результату квеста.
+    ///@param player Адрес игрока.
+    ///@param success Результат выполнения квеста.
+    function _updateStats(address player, bool success) internal {
+        PlayerStats storage stats = playerStats[player];
+
+        (uint256 oldXP, uint256 oldLevel, uint256 oldHP) =
+            getStats(player);
+
+        (uint256 rewardXP, uint256 penaltyXP) =
+            _calculateRewards(oldXP, oldLevel, oldHP);
+
+        if (success) {
+            stats.xp += rewardXP;
+
+            stats.lostHP = stats.lostHP > HP_REWARD
+                ? stats.lostHP - HP_REWARD
+                : 0;
+        } else {
+            stats.xp -= penaltyXP;
+
+            stats.lostHP = oldHP > HP_PENALTY
+                ? stats.lostHP + HP_PENALTY
+                : MAX_HP;
+        }
+
+        (uint256 newXP, uint256 newLevel, uint256 newHP) =
+            getStats(player);
+
+        emit StatsChanged(
+            player,
+            oldXP,
+            newXP,
+            oldHP,
+            newHP,
+            oldLevel,
+            newLevel
+        );
     }
 
     ///@notice Генерирует псевдослучайное число для квеста.
@@ -269,7 +386,8 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         //выбираем предмет с учётом сферы квеста
         uint256 itemId = _selectItem(rarity, category, random / 100);
 
-        //TODO #32: начисление XP и восстановление HP
+        //начисляем XP и восстанавливаем HP
+        _updateStats(player, true);
 
         _awardItem(player, itemId, questId);
     }
@@ -280,8 +398,8 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
     function penalizePlayer(
         address player
     ) external override onlyRole(QUEST_MANAGER_ROLE) {
-        //TODO #32: списание XP и HP
-        revert("Not implemented");
+        //списываем XP и HP
+        _updateStats(player, false);
     }
 
     ///@notice Возвращает текущие характеристики игрока.
@@ -298,7 +416,7 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         PlayerStats storage stats = playerStats[player];
 
         xp = stats.xp;
-        level = 1 + xp / 100;
+        level = 1 + xp / XP_PER_LEVEL;
         hp = MAX_HP - stats.lostHP;
     }
 
@@ -308,12 +426,13 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
     ///@return penaltyXP Потеря опыта за провал.
     function previewRewards(
         address player
-    ) external pure override returns (
+    ) external view override returns (
         uint256 rewardXP,
         uint256 penaltyXP
     ) {
-        //TODO #32: расчёт по таблице Эло
-        revert("Not implemented");
+        (uint256 xp, uint256 level, uint256 hp) = getStats(player);
+
+        return _calculateRewards(xp, level, hp);
     }
 
     ///@notice Изменяет базовый адрес метаданных предметов.
