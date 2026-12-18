@@ -547,4 +547,94 @@ describe("GuildRewards", function () {
     expect(newLevel).to.equal(10n);
     expect(newHP).to.equal(60n);
   });
+
+  //проверка первоначального назначения судей.
+  describe("initializeJudges", function () {
+    //подготавливаем окружение для каждого теста.
+    async function deployFixture() {
+      const { ethers } = await network.create();
+
+      //получаем создателя контракта, игрока и трёх судей.
+      const [deployer, player, judge1, judge2, judge3] =
+        await ethers.getSigners();
+
+      //разворачиваем контракт наград.
+      const guildRewards = await ethers.deployContract("GuildRewards", [
+        "http://localhost:5173/metadata/",
+      ]);
+
+      //формируем массив адресов первоначальных судей.
+      const judges: [string, string, string] = [
+        judge1.address,
+        judge2.address,
+        judge3.address,
+      ];
+
+      //возвращаем подготовленные данные для тестирования.
+      return { ethers, guildRewards, deployer, player, judges };
+    }
+
+    it("Посторонний пользователь не может назначить судей", async function () {
+      const { guildRewards, player, judges } = await deployFixture();
+
+      //обычный игрок пытается назначить первоначальных судей.
+      await expect(
+        guildRewards.connect(player).initializeJudges(judges),
+      ).to.be.revertedWith("Only deployer");
+
+      //проверяем, что инициализация не произошла.
+      expect(await guildRewards.judgesInitialized()).to.equal(false);
+    });
+
+    it("Нельзя повторно назначить судей", async function () {
+      const { guildRewards, judges } = await deployFixture();
+
+      //выполняем первоначальное назначение судей.
+      await guildRewards.initializeJudges(judges);
+
+      //проверяем запрет повторной инициализации.
+      await expect(guildRewards.initializeJudges(judges)).to.be.revertedWith(
+        "Judges already initialized",
+      );
+    });
+
+    it("Нельзя назначить судью с нулевым адресом", async function () {
+      const { ethers, guildRewards, judges } = await deployFixture();
+
+      //передаём нулевой адрес вместо третьего судьи.
+      await expect(
+        guildRewards.initializeJudges([
+          judges[0],
+          judges[1],
+          ethers.ZeroAddress,
+        ]),
+      ).to.be.revertedWith("Invalid judge address");
+    });
+
+    it("Нельзя назначить одинаковых судей", async function () {
+      const { guildRewards, judges } = await deployFixture();
+
+      //повторно передаём адрес первого судьи вместо третьего.
+      await expect(
+        guildRewards.initializeJudges([judges[0], judges[1], judges[0]]),
+      ).to.be.revertedWith("Duplicate judge");
+    });
+
+    it("Нельзя назначить судей после установки QuestManager", async function () {
+      const { ethers, guildRewards, judges } = await deployFixture();
+
+      //разворачиваем тестовый контракт QuestManager.
+      const mockManager = await ethers.deployContract("MockQuestManager", [
+        await guildRewards.getAddress(),
+      ]);
+
+      //назначаем управляющий контракт.
+      await guildRewards.setQuestManager(await mockManager.getAddress());
+
+      //проверяем запрет назначения судей после настройки QuestManager.
+      await expect(guildRewards.initializeJudges(judges)).to.be.revertedWith(
+        "QuestManager already configured",
+      );
+    });
+  });
 });

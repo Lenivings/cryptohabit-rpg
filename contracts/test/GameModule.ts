@@ -46,4 +46,37 @@ describe("GameModule", function () {
     // На аккаунте №1 не должно остаться GOLD.
     expect(await goldToken.balanceOf(treasury.address)).to.equal(0n);
   });
+
+  it("При деплое три первоначальных судьи получают второй уровень", async function () {
+    const { ethers, ignition } = await network.create();
+
+    const accounts = await ethers.getSigners();
+
+    const { guildRewards } = await ignition.deploy(GameModule);
+
+    //проверяем завершение инициализации судей.
+    expect(await guildRewards.judgesInitialized()).to.equal(true);
+
+    //проверяем характеристики первоначальных судей.
+    for (const index of [4, 5, 6]) {
+      const judge = accounts[index];
+
+      const [xp, level, hp] = await guildRewards.getStats(judge.address);
+
+      expect(xp).to.equal(100n);
+      expect(level).to.equal(2n);
+      expect(hp).to.equal(100n);
+    }
+
+    //проверяем, что обычные игроки не получили дополнительный опыт.
+    for (const index of [2, 3]) {
+      const player = accounts[index];
+
+      const [xp, level, hp] = await guildRewards.getStats(player.address);
+
+      expect(xp).to.equal(0n);
+      expect(level).to.equal(1n);
+      expect(hp).to.equal(100n);
+    }
+  });
 });
