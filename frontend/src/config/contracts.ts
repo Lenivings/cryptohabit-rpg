@@ -1,4 +1,4 @@
-import { parseAbi, type Abi, type Address } from "viem";
+import { isAddress, parseAbi, type Abi, type Address } from "viem";
 import { hardhat, sepolia } from "wagmi/chains";
 
 type ContractChainId = typeof hardhat.id | typeof sepolia.id;
@@ -9,11 +9,18 @@ type ContractAddresses = {
   guildRewards: Address | undefined;
 };
 
+const hardhatGoldTokenAddress: unknown = import.meta.env
+  .VITE_HARDHAT_GOLD_TOKEN_ADDRESS;
+
 // адреса заполняются после деплоя отдельно для каждой сети
 export const contractAddresses: Record<ContractChainId, ContractAddresses> = {
   [hardhat.id]: {
     questManager: undefined,
-    goldToken: undefined,
+    goldToken:
+      typeof hardhatGoldTokenAddress === "string" &&
+      isAddress(hardhatGoldTokenAddress)
+        ? hardhatGoldTokenAddress
+        : undefined,
     guildRewards: undefined,
   },
   [sepolia.id]: {
