@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Локальные адреса контрактов Hardhat
+/src/config/generated/addresses.json

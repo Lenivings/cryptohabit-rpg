@@ -78,6 +78,13 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
 
     mapping(address => PlayerStats) private playerStats;
 
+    ///@notice Признак завершения первоначальной настройки судей.
+    bool public judgesInitialized;
+
+    ///@notice Первоначальным судьям присвоен второй уровень.
+    ///@param judges Адреса первоначальных судей.
+    event JudgesInitialized(address[3] judges);
+
     ///@notice Изменение базового адреса метаданных.
     event BaseURIUpdated(string newBaseURI);
 
@@ -86,6 +93,47 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
     constructor(string memory baseURI) ERC1155(baseURI) {
         _validateBaseURI(baseURI);
         deployer = msg.sender;
+    }
+
+    ///@notice Присваивает второй уровень трём первоначальным судьям.
+    ///@dev Вызывается создателем контракта один раз до назначения QuestManager.
+    ///@param judges Адреса первоначальных судей.
+    function initializeJudges(address[3] calldata judges) external {
+        require(msg.sender == deployer, "Only deployer");
+        require(!judgesInitialized, "Judges already initialized");
+        require(questManager == address(0), "QuestManager already configured");
+
+        //проверяем адреса судей.
+        for (uint256 i = 0; i < judges.length; i++) {
+            require(judges[i] != address(0), "Invalid judge address");
+
+            //проверяем отсутствие повторяющихся адресов.
+            for (uint256 j = 0; j < i; j++) {
+                require(judges[i] != judges[j], "Duplicate judge");
+            }
+        }
+
+        //запрещаем повторную инициализацию.
+        judgesInitialized = true;
+
+        //присваиваем каждому судье второй уровень.
+        for (uint256 i = 0; i < judges.length; i++) {
+            address judge = judges[i];
+
+            playerStats[judge].xp = XP_PER_LEVEL;
+
+            emit StatsChanged(
+                judge,
+                0,
+                XP_PER_LEVEL,
+                MAX_HP,
+                MAX_HP,
+                1,
+                2
+            );
+        }
+
+        emit JudgesInitialized(judges);
     }
 
     ///@notice Назначает контракт управления квестами.
