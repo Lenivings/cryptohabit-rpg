@@ -609,3 +609,57 @@
     content: "";
   }
 }
+
+.quest-details__result {
+  display: grid;
+  gap: var(--space-16);
+  max-width: 700px;
+  padding: var(--space-24);
+  border: 2px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.quest-details__result[data-outcome="success"] {
+  --result-accent: var(--color-neon-magenta);
+  --result-value: var(--color-neon-cyan);
+}
+
+.quest-details__result[data-outcome="failure"] {
+  --result-accent: var(--color-danger);
+  --result-value: var(--color-danger);
+}
+
+.quest-details__result h2 {
+  width: fit-content;
+  margin: 0;
+  padding: var(--space-8) var(--space-16);
+  color: var(--color-bg);
+  background: var(--result-accent);
+  font: 700 20px / 24px var(--heading);
+}
+
+.quest-details__result-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-24);
+  margin: 0;
+}
+
+.quest-details__result-stats dt {
+  color: var(--color-ink-muted);
+  font: 500 14px / 20px var(--heading);
+}
+
+.quest-details__result-stats dd {
+  margin: var(--space-4) 0 0;
+  color: var(--result-value);
+  font: 400 18px / 24px var(--mono);
+}
+
+.quest-details__result-level {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 2px solid var(--result-accent);
+  color: var(--color-ink);
+  font: 600 14px / 20px var(--heading);
+}

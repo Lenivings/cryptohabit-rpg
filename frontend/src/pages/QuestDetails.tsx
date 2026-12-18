@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { formatUnits, isAddressEqual } from "viem";
 import { useAccount } from "wagmi";
+import QuestProgressResult from "../components/QuestProgressResult";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
+import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import { useQuest } from "../hooks/useQuests";
 import { useSubmitProof } from "../hooks/useSubmitProof";
 import { questCategoryLabels, questStatuses } from "../types/quest";
@@ -53,6 +55,7 @@ export default function QuestDetails({
 }: QuestDetailsProps) {
   const { address } = useAccount();
   const { data: entry, isPending, isError } = useQuest(questId);
+  const { data: progressResult } = useQuestProgressResult(questId);
 
   const {
     mutate: submitProof,
@@ -97,6 +100,19 @@ export default function QuestDetails({
       <span aria-hidden="true">←</span> Доска квестов
     </a>
   );
+
+  // закрытый квест показывается по данным транзакции
+  if (progressResult) {
+    return (
+      <section className="quest-details" aria-labelledby="quest-details-title">
+        {backLink}
+        <header className="quest-details__header">
+          <h1 id="quest-details-title">{progressResult.quest.description}</h1>
+        </header>
+        <QuestProgressResult result={progressResult} />
+      </section>
+    );
+  }
 
   if (!entry) {
     return (
