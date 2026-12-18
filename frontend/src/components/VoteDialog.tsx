@@ -1,0 +1,380 @@
+import { useEffect, useRef, useState } from "react";
+import type { QuestWithVotingDeadline } from "../hooks/useQuests";
+import { useVote } from "../hooks/useVote";
+import { questCategoryLabels, questStatuses } from "../types/quest";
+import "../styles/vote-dialog.css";
+
+// панель передает квест, текущее время и признак уже поданного голоса
+type VoteDialogProps = {
+  entry: QuestWithVotingDeadline;
+  now: bigint;
+  hasVoted: boolean;
+  onClose: () => void;
+};
+
+// эти значения передаются в CSS через data-state
+type VotePhase = "wallet" | "pending" | "accepted" | "rejected";
+
+// подпись и цвет плашки зависят от текущего статуса квеста
+const voteStatusBadges = {
+  [questStatuses.Active]: { label: "Активен", tone: "active" },
+  [questStatuses.ProofSubmitted]: { label: "Голосование", tone: "voting" },
+  [questStatuses.Completed]: { label: "Выполнен", tone: "completed" },
+  [questStatuses.Failed]: { label: "Провален", tone: "failed" },
+} as const;
+
+export default function VoteDialog({
+  entry,
+  now,
+  hasVoted,
+  onClose,
+}: VoteDialogProps) {
+  const { id, quest, votingDeadline } = entry;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // true означает голос за, false - против, null - выбор еще не сделан
+  const [selectedVote, setSelectedVote] = useState<boolean | null>(null);
+
+  // отказ в тестовом окне хранится отдельно от ошибки отправки
+  const [isRejected, setIsRejected] = useState(false);
+
+  const { mutate: vote, reset, isPending, isSuccess, isError } = useVote();
+
+  // нативное окно открывается после появления в DOM и закрывается при удалении
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    dialog.showModal();
+
+    return () => {
+      dialog.close();
+    };
+  }, []);
+
+  // после начала отправки состояние запроса важнее выбранного варианта
+  let phase: VotePhase | undefined;
+
+  if (isPending) {
+    phase = "pending";
+  } else if (isSuccess) {
+    phase = "accepted";
+  } else if (isRejected || isError) {
+    phase = "rejected";
+  } else if (selectedVote !== null) {
+    phase = "wallet";
+  }
+
+  const statusBadge = voteStatusBadges[quest.status];
+
+  // голосование открывается после подачи доказательства
+  const isVoting = quest.status === questStatuses.ProofSubmitted;
+
+  // в момент наступления дедлайна голосование уже закрыто
+  const deadlinePassed = now >= votingDeadline;
+
+  // учитываются статус квеста, срок и уже поданный голос
+  const canVote =
+    isVoting && !deadlinePassed && !hasVoted && !isPending && !isSuccess;
+
+  // вариант можно выбрать при открытии окна и после неудачной попытки
+  const canChooseVote =
+    canVote && (phase === undefined || phase === "rejected");
+
+  // количество квадратов равно числу назначенных судей
+  const judgeCount = quest.judges.length;
+  const votesFor = Number(quest.votesFor);
+  const votesAgainst = Number(quest.votesAgainst);
+  const totalVotes = votesFor + votesAgainst;
+
+  // для большинства нужно больше половины голосов
+  const majorityVotes = Math.floor(judgeCount / 2) + 1;
+
+  // большинство определяется по фактическому числу голосов
+  let majorityVote: "за" | "против" | null = null;
+
+  if (votesFor >= majorityVotes) {
+    majorityVote = "за";
+  } else if (votesAgainst >= majorityVotes) {
+    majorityVote = "против";
+  }
+
+  // срок переводится из секунд в миллисекунды для Date
+  const votingEndsAt = new Date(Number(votingDeadline) * 1000);
+  const votingDate = votingEndsAt.toLocaleDateString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+  const votingTime = votingEndsAt.toLocaleTimeString("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  // адрес доказательства становится ссылкой только для http и https
+  const hasWebProof = /^https?:\/\//i.test(quest.proofURI);
+
+  function chooseVote(support: boolean) {
+    if (!canChooseVote) return;
+
+    // перед новым выбором сбрасывается состояние предыдущей попытки
+    if (phase === "rejected") {
+      reset();
+      setIsRejected(false);
+    }
+
+    setSelectedVote(support);
+  }
+
+  function confirmVote() {
+    // в текущем сценарии подтверждение кошелька имитируется кнопкой в окне
+    if (!canVote || phase !== "wallet" || selectedVote === null) return;
+
+    // время повторно проверяется прямо перед отправкой
+    const currentTime = BigInt(Math.floor(Date.now() / 1000));
+    if (currentTime >= votingDeadline) return;
+
+    vote({ questId: id, support: selectedVote });
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="vote-dialog"
+      aria-labelledby="vote-dialog-title"
+      data-state={phase}
+      onCancel={(event) => {
+        // Escape закрывает окно по тем же правилам, что и крестик
+        event.preventDefault();
+        if (!isPending) onClose();
+      }}
+    >
+      <div className="vote-dialog__header">
+        <div className="vote-dialog__tags">
+          <span className="vote-dialog__sphere">
+            {questCategoryLabels[quest.category]}
+          </span>
+
+          <span className="vote-dialog__badge" data-tone={statusBadge.tone}>
+            {statusBadge.label}
+          </span>
+        </div>
+
+        <button
+          className="vote-dialog__close"
+          type="button"
+          aria-label="Закрыть окно голосования"
+          disabled={isPending}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+
+      <h2 id="vote-dialog-title" className="vote-dialog__title">
+        {quest.description}
+      </h2>
+
+      {quest.proofURI && (
+        <div className="vote-dialog__proof">
+          {hasWebProof ? (
+            <a
+              className="vote-dialog__proof-url"
+              href={quest.proofURI}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {quest.proofURI.replace(/^https?:\/\//i, "")}
+            </a>
+          ) : (
+            <p className="vote-dialog__proof-url">{quest.proofURI}</p>
+          )}
+
+          <div className="vote-dialog__proof-preview" aria-hidden="true">
+            Пруф
+          </div>
+        </div>
+      )}
+
+      <div className="vote-dialog__votes">
+        <span
+          className="vote-dialog__vote-dots"
+          role="img"
+          aria-label={`Голосов за: ${votesFor}, против: ${votesAgainst}`}
+          title={`За: ${votesFor}, против: ${votesAgainst}`}
+        >
+          {quest.judges.map((judge, index) => {
+            // сначала идут голоса за, затем против, остальные места пустые
+            let tone = "empty";
+
+            if (index < votesFor) {
+              tone = "for";
+            } else if (index < totalVotes) {
+              tone = "against";
+            }
+
+            return (
+              <span
+                key={judge}
+                className="vote-dialog__vote-dot"
+                data-tone={tone}
+              />
+            );
+          })}
+        </span>
+
+        <span>
+          {totalVotes} из {judgeCount} ·{" "}
+          {phase === "accepted" && majorityVote
+            ? `большинство проголосовало «${majorityVote}»`
+            : `нужно ${majorityVotes} · голос до ${votingDate} · ${votingTime}`}
+        </span>
+      </div>
+
+      <div
+        className="vote-dialog__vote-options"
+        role="group"
+        aria-labelledby="vote-dialog-options-label"
+      >
+        <p id="vote-dialog-options-label" className="vote-dialog__vote-label">
+          Твой голос
+        </p>
+
+        <div className="vote-dialog__vote-buttons">
+          <button
+            className="vote-dialog__choice"
+            data-tone="for"
+            data-selected={selectedVote === true}
+            type="button"
+            disabled={!canChooseVote}
+            onClick={() => chooseVote(true)}
+          >
+            <span className="vote-dialog__choice-icon" aria-hidden="true">
+              ✓
+            </span>
+            За
+          </button>
+
+          <button
+            className="vote-dialog__choice"
+            data-tone="against"
+            data-selected={selectedVote === false}
+            type="button"
+            disabled={!canChooseVote}
+            onClick={() => chooseVote(false)}
+          >
+            <span className="vote-dialog__choice-icon" aria-hidden="true">
+              ×
+            </span>
+            Против
+          </button>
+        </div>
+      </div>
+
+      {phase === undefined && (
+        <p className="vote-dialog__warning">Голос нельзя изменить.</p>
+      )}
+
+      {phase === "wallet" && (
+        <div className="vote-dialog__status">
+          <p className="vote-dialog__status-title" role="status">
+            Подтверди в кошельке
+          </p>
+          <p className="vote-dialog__status-text">
+            Выбран голос «{selectedVote ? "за" : "против"}». Подтверди или
+            отклони тестовую отправку.
+          </p>
+
+          <div className="vote-dialog__status-actions">
+            <button
+              className="vote-dialog__status-action"
+              data-variant="primary"
+              type="button"
+              disabled={!canVote}
+              onClick={confirmVote}
+            >
+              Подтвердить
+            </button>
+            <button
+              className="vote-dialog__status-action"
+              type="button"
+              onClick={() => setIsRejected(true)}
+            >
+              Отклонить
+            </button>
+          </div>
+        </div>
+      )}
+
+      {phase === "pending" && (
+        <div className="vote-dialog__status" role="status">
+          <p className="vote-dialog__status-title">
+            <span className="vote-dialog__pending-icon" aria-hidden="true" />
+            Голос отправляется…
+          </p>
+
+          <div className="vote-dialog__progress" aria-hidden="true">
+            <div className="vote-dialog__progress-fill" />
+          </div>
+
+          <p className="vote-dialog__status-text">
+            Ждём подтверждения тестового голоса.
+          </p>
+        </div>
+      )}
+
+      {phase === "accepted" && (
+        <div className="vote-dialog__accepted">
+          <p className="vote-dialog__accepted-banner" role="status">
+            Голос принят!
+          </p>
+
+          <div className="vote-dialog__status">
+            <p className="vote-dialog__status-title">
+              Твой голос:{" "}
+              <span
+                className="vote-dialog__accepted-choice"
+                data-tone={selectedVote ? "for" : "against"}
+              >
+                {selectedVote ? "ЗА" : "ПРОТИВ"}
+              </span>
+            </p>
+
+            <p className="vote-dialog__status-text">
+              {quest.status === questStatuses.Completed && "Квест засчитан."}
+              {quest.status === questStatuses.Failed && "Квест провален."}
+              {isVoting && "Голосование по квесту продолжается."}
+            </p>
+          </div>
+
+          <button
+            className="vote-dialog__status-action vote-dialog__done"
+            data-variant="primary"
+            type="button"
+            onClick={onClose}
+          >
+            Готово
+          </button>
+        </div>
+      )}
+
+      {phase === "rejected" && (
+        <div className="vote-dialog__status" role="alert">
+          <p className="vote-dialog__status-title">Голос не отправлен</p>
+
+          <p className="vote-dialog__status-text">
+            {isRejected
+              ? "Подтверждение отклонено."
+              : "Во время отправки произошла ошибка."}
+            {canChooseVote &&
+              " Выбери вариант голоса, чтобы попробовать снова."}
+          </p>
+        </div>
+      )}
+
+      {hasVoted && phase !== "accepted" && (
+        <p role="status">Голос уже учтен.</p>
+      )}
+      {deadlinePassed && <p>Срок голосования истек.</p>}
+    </dialog>
+  );
+}

@@ -1,0 +1,332 @@
+/* содержимое страницы занимает до 1128 px и центрируется */
+.judge-panel {
+  box-sizing: border-box;
+  width: min(1128px, calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: 44px 64px;
+  text-align: left;
+}
+
+/* у заголовка и пояснения свои строки с отступом между ними */
+.judge-panel__heading {
+  display: grid;
+  gap: var(--space-24);
+  margin-bottom: var(--space-24);
+}
+
+.judge-panel__title {
+  min-height: 49px;
+  margin: 0;
+  padding-left: var(--space-8);
+  font: 400 32px / 40px var(--pixel);
+}
+
+.judge-panel__intro {
+  color: var(--color-ink-muted);
+  font: 400 15px / 40px var(--sans);
+}
+
+/* на узком экране заголовок и боковые поля занимают меньше места */
+@media (max-width: 640px) {
+  .judge-panel {
+    width: calc(100% - 32px);
+    padding-block: 32px 48px;
+  }
+
+  .judge-panel__title {
+    min-height: 0;
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .judge-panel__intro {
+    line-height: 22px;
+  }
+}
+
+/* три карточки делят ширину строки поровну */
+.judge-panel__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin: 0 0 var(--space-24);
+}
+
+.judge-panel__stat {
+  display: grid;
+  gap: var(--space-6);
+  padding: 16px 20px;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.judge-panel__stat dt {
+  color: var(--color-ink-muted);
+  font: 600 13px / 16px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.judge-panel__stat dd {
+  margin: 0;
+  color: var(--color-ink);
+  font: 400 24px / 30px var(--mono);
+}
+
+.judge-panel__stat dd[data-tone="gold"] {
+  color: var(--color-gold);
+}
+
+.judge-panel__stat dd[data-tone="acid"] {
+  color: var(--color-acid);
+}
+
+@media (max-width: 640px) {
+  .judge-panel__stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* фильтры переносятся на следующую строку при узком экране */
+.judge-panel__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-bottom: var(--space-24);
+}
+
+.judge-panel__filter {
+  padding: 6px 12px;
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: 600 13px / 20px var(--heading);
+  cursor: pointer;
+}
+
+/* выбранная вкладка выделяется голубой рамкой и текстом */
+.judge-panel__filter[aria-pressed="true"] {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-neon-cyan);
+}
+
+/* пустой блок содержит пояснение и переход на доску квестов */
+.judge-panel__empty {
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 378px;
+  padding: 64px 24px;
+  border: 2px dashed var(--color-line);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.judge-panel__empty-icon {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 3px solid var(--color-line);
+  color: var(--color-line);
+  font: 700 34px / 20px var(--heading);
+}
+
+.judge-panel__empty-title {
+  margin: 0;
+  font: 700 20px / 20px var(--heading);
+}
+
+.judge-panel__empty-text {
+  max-width: 460px;
+  color: var(--color-ink-muted);
+  font: 700 13px / 20px var(--sans);
+}
+
+/* черная тень смещена на 4 px вправо и вниз */
+.judge-panel__empty-button {
+  margin: 0 4px 4px 0;
+  padding: 12px 24px;
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background: var(--color-surface-raised);
+  box-shadow: 4px 4px 0 #000;
+  color: var(--color-ink);
+  font: 600 16px / 20px var(--heading);
+  cursor: pointer;
+}
+
+/* на широком экране сетка содержит три колонки */
+.judge-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-24);
+}
+
+.judge-card {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+  padding: var(--space-16);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.judge-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.judge-card__sphere {
+  padding: 0 5px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 3px;
+  background: rgb(11 10 20 / 70%);
+  color: var(--color-ink-muted);
+  font: 600 10px / 14px var(--heading);
+}
+
+.judge-card__badge {
+  padding: 4px 8px;
+  border: 2px solid currentColor;
+  color: var(--color-ink-muted);
+  font: 700 12px / 14.5px var(--heading);
+  text-transform: uppercase;
+}
+
+.judge-card__badge[data-tone="voting"] {
+  color: var(--color-neon-magenta);
+}
+
+.judge-card__badge[data-tone="completed"] {
+  color: var(--color-acid);
+}
+
+.judge-card__badge[data-tone="failed"],
+.judge-card__badge[data-tone="expired"] {
+  color: var(--color-danger);
+}
+
+.judge-card__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 700 17px / 20px var(--heading);
+}
+
+.judge-card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.judge-card__title a:hover,
+.judge-card__title a:focus-visible {
+  text-decoration: underline;
+}
+
+/* метки и значения выровнены в компактные колонки */
+.judge-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  margin: 0;
+}
+
+.judge-card__stats > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.judge-card__stats dt {
+  color: var(--color-ink-muted);
+  font: 400 12px / 16px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.judge-card__stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 400 11px / 15px var(--mono);
+}
+
+.judge-card__stats dd[data-tone="gold"] {
+  color: var(--color-gold);
+}
+
+.judge-card__votes,
+.judge-card__vote-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.judge-card__votes {
+  color: var(--color-ink-muted);
+  font: 400 11px / 15px var(--mono);
+}
+
+.judge-card__dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-line);
+}
+
+.judge-card__dot[data-tone="for"] {
+  border-color: var(--color-acid);
+  background: var(--color-acid);
+}
+
+.judge-card__dot[data-tone="against"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+}
+
+/* справа и снизу оставлено место для тени кнопки */
+.judge-card__button {
+  box-sizing: border-box;
+  min-height: 48px;
+  margin: 0 4px 4px 0;
+  padding: 12px 16px;
+  border: 2px solid var(--color-neon-cyan);
+  border-radius: 0;
+  background: var(--color-neon-cyan);
+  box-shadow: 4px 4px 0 #000;
+  color: var(--color-bg);
+  font: 600 16px / 20px var(--heading);
+  cursor: pointer;
+}
+
+.judge-card__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.judge-card__note {
+  color: var(--color-ink-muted);
+  font: 600 13px / 18px var(--sans);
+}
+
+@media (max-width: 900px) {
+  .judge-panel__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .judge-panel__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

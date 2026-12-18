@@ -1,0 +1,394 @@
+/* рамка и отступы окна голосования */
+.vote-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: var(--space-24);
+  overflow-y: auto;
+  border: 2px solid var(--color-neon-magenta);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+}
+
+/* сфера и статус находятся слева, кнопка закрытия справа */
+.vote-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+}
+
+.vote-dialog__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.vote-dialog__sphere {
+  padding: 0 7.5px;
+  border: 1.5px solid rgb(255 255 255 / 12%);
+  border-radius: 4.5px;
+  background: rgb(11 10 20 / 70%);
+  color: var(--color-ink-muted);
+  font: 600 15px / 21px var(--heading);
+}
+
+.vote-dialog__badge {
+  padding: 4px 8px;
+  border: 2px solid currentColor;
+  color: var(--color-ink-muted);
+  font: 700 12px / 14.5px var(--heading);
+  text-transform: uppercase;
+}
+
+.vote-dialog__badge[data-tone="voting"] {
+  color: var(--color-neon-magenta);
+}
+
+.vote-dialog__badge[data-tone="completed"] {
+  color: var(--color-acid);
+}
+
+.vote-dialog__badge[data-tone="failed"] {
+  color: var(--color-danger);
+}
+
+.vote-dialog__close {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: 400 16px / 15px var(--mono);
+  cursor: pointer;
+}
+
+.vote-dialog__close:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.vote-dialog__title {
+  margin: 0 0 var(--space-16);
+  font: 700 20px / 26px var(--heading);
+}
+
+/* адрес и блок пруфа разделены отступом из макета */
+.vote-dialog__proof {
+  display: grid;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+}
+
+.vote-dialog__proof-url {
+  color: var(--color-ink-muted);
+  font: 400 13px / 15px var(--mono);
+  overflow-wrap: anywhere;
+}
+
+a.vote-dialog__proof-url {
+  color: var(--color-neon-cyan);
+  text-decoration: underline;
+}
+
+/* фон пруфа повторяется по всей ширине блока */
+.vote-dialog__proof-preview {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  height: 140px;
+  border: 2px solid var(--color-line);
+  background: var(--color-surface-raised) url("/assets/bg/stripe-tile.png")
+    repeat;
+  color: #5d5990;
+  font: 400 12px / 15px var(--mono);
+}
+
+/* индикаторы и срок располагаются в одной строке */
+.vote-dialog__votes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-16);
+  color: var(--color-ink-muted);
+  font: 400 11px / 15px var(--mono);
+}
+
+.vote-dialog__vote-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+/* рамка видна у судьи, который еще не проголосовал */
+.vote-dialog__vote-dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-line);
+}
+
+.vote-dialog__vote-dot[data-tone="for"] {
+  border-color: var(--color-acid);
+  background: var(--color-acid);
+}
+
+.vote-dialog__vote-dot[data-tone="against"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+}
+
+/* подпись и ряд кнопок разделены отступом из макета */
+.vote-dialog__vote-options {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.vote-dialog__vote-label {
+  color: var(--color-ink-muted);
+  font: 600 11px / 15px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* две кнопки делят доступную ширину поровну */
+.vote-dialog__vote-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
+  padding-bottom: var(--space-4);
+}
+
+/* справа оставлено место для тени кнопки */
+.vote-dialog__choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  width: calc(100% - var(--space-4));
+  min-height: 48px;
+  padding: 12px 8px;
+  border: 2px solid;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 #000;
+  font: 600 18px / 20px var(--heading);
+  cursor: pointer;
+}
+
+.vote-dialog__choice[data-tone="for"] {
+  border-color: var(--color-acid);
+  background: var(--color-acid);
+  color: var(--color-bg);
+}
+
+.vote-dialog__choice[data-tone="against"] {
+  border-color: var(--color-danger);
+  background: transparent;
+  color: var(--color-danger);
+}
+
+.vote-dialog__choice:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* предупреждение выделено золотой полосой слева */
+.vote-dialog__warning {
+  margin: var(--space-16) 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--color-gold);
+  color: var(--color-ink-muted);
+  font: 400 12px / 18px var(--sans);
+}
+
+/* выбранный вариант остается ярким, пока ожидается подтверждение */
+.vote-dialog[data-state="wallet"] .vote-dialog__choice[data-selected="true"] {
+  opacity: 1;
+}
+
+/* на месте галочки или крестика показывается значок ожидания */
+.vote-dialog[data-state="wallet"]
+  .vote-dialog__choice[data-selected="true"]
+  .vote-dialog__choice-icon {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-right: 0;
+  font-size: 0;
+}
+
+/* высота плашки зависит от текста и кнопок внутри */
+.vote-dialog__status {
+  display: grid;
+  gap: 10px;
+  margin-top: var(--space-16);
+  padding: var(--space-16);
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.vote-dialog__status-title {
+  color: var(--color-ink);
+  font: 700 16px / 18px var(--heading);
+}
+
+.vote-dialog[data-state="wallet"] .vote-dialog__status-title {
+  color: var(--color-gold);
+}
+
+.vote-dialog__status-text {
+  color: var(--color-ink-muted);
+  font: 600 13px / 18px var(--sans);
+}
+
+/* кнопки используются для подтверждения и отказа в тестовом сценарии */
+.vote-dialog__status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.vote-dialog__status-action {
+  padding: 8px 12px;
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 600 14px / 18px var(--heading);
+  cursor: pointer;
+}
+
+.vote-dialog__status-action[data-variant="primary"] {
+  border-color: var(--color-neon-cyan);
+  background: var(--color-neon-cyan);
+  color: var(--color-bg);
+}
+
+.vote-dialog__status-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* при отправке рамка окна и заголовок плашки становятся голубыми */
+.vote-dialog[data-state="pending"] {
+  border-color: var(--color-neon-cyan);
+}
+
+.vote-dialog[data-state="pending"] .vote-dialog__status-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-neon-cyan);
+}
+
+.vote-dialog__pending-icon {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-right: 0;
+}
+
+/* полоса показывает состояние ожидания */
+.vote-dialog__progress {
+  height: 6px;
+  overflow: hidden;
+  background: var(--color-surface-raised);
+}
+
+.vote-dialog__progress-fill {
+  width: 64%;
+  height: 100%;
+  background: var(--color-neon-cyan) url("/assets/bg/stripe-tile-cyan.png")
+    repeat;
+}
+
+/* лаймовая рамка показывает, что голос принят */
+.vote-dialog[data-state="accepted"] {
+  border-color: var(--color-acid);
+}
+
+.vote-dialog[data-state="accepted"] .vote-dialog__vote-options {
+  display: none;
+}
+
+.vote-dialog__accepted {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.vote-dialog__accepted .vote-dialog__status {
+  margin-top: 0;
+}
+
+/* баннер состоит из двух скошенных слоев */
+.vote-dialog__accepted-banner {
+  position: relative;
+  isolation: isolate;
+  justify-self: start;
+  box-sizing: border-box;
+  max-width: calc(100% - 6px);
+  padding: 8px 24px;
+  color: var(--color-bg);
+  font: 600 22px / 28px var(--heading);
+}
+
+.vote-dialog__accepted-banner::before,
+.vote-dialog__accepted-banner::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  content: "";
+}
+
+.vote-dialog__accepted-banner::before {
+  transform: translate(6px, 6px);
+  background: var(--color-neon-cyan);
+}
+
+.vote-dialog__accepted-banner::after {
+  background: var(--color-neon-magenta);
+}
+
+/* цвет подписи соответствует выбранному голосу */
+.vote-dialog__accepted-choice[data-tone="for"] {
+  color: var(--color-acid);
+}
+
+.vote-dialog__accepted-choice[data-tone="against"] {
+  color: var(--color-danger);
+}
+
+.vote-dialog__done {
+  justify-self: end;
+  margin: 0 4px 4px 0;
+  padding: 12px 24px;
+  box-shadow: 4px 4px 0 #000;
+  font: 600 16px / 20px var(--heading);
+}
+
+/* при отказе окно, плашка и ее заголовок получают цвет ошибки */
+.vote-dialog[data-state="rejected"],
+.vote-dialog[data-state="rejected"] .vote-dialog__status {
+  border-color: var(--color-danger);
+}
+
+.vote-dialog[data-state="rejected"] .vote-dialog__status-title {
+  color: var(--color-danger);
+}
