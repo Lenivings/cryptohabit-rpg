@@ -58,6 +58,13 @@
   gap: var(--space-16);
 }
 
+.app-header__gold-balance {
+  color: var(--color-gold);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .app-header__wallet-button {
   display: inline-flex;
   box-sizing: border-box;

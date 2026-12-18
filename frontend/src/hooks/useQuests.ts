@@ -147,7 +147,7 @@ function getMockQuests(address: Address): QuestEntry[] {
         description: "Подготовить заметки по прочитанному",
         stake: parseUnits("10", 18),
         deadline: now - 3n * day,
-        judges,
+        judges: [firstJudge, secondJudge, address],
         proofURI: "https://example.com/proofs/notes",
         votesFor: 1n,
         votesAgainst: 1n,

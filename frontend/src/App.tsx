@@ -1,6 +1,7 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useState, useSyncExternalStore } from "react";
 import { useAccount } from "wagmi";
+import GoldWallet from "./components/GoldWallet";
 import Inventory from "./pages/Inventory";
 import JudgePanel from "./pages/JudgePanel";
 import Profile from "./pages/Profile";
@@ -30,16 +31,22 @@ function getHash() {
 
 export default function App() {
   const { address, isConnected, chain } = useAccount();
-  const [activePage, setActivePage] = useState<PageDefinition>(pages[0]);
+  const [activePage, setActivePage] = useState<PageDefinition>(() => {
+    const savedPage = window.sessionStorage.getItem(
+      "cryptohabit-rpg:active-page",
+    );
+
+    return pages.find((page) => page.label === savedPage) ?? pages[0];
+  });
   const hash = useSyncExternalStore(subscribeToHash, getHash);
 
   // выбранная вкладка запоминается для возврата из квеста
-  const Page = activePage.Component;
   const questMatch = /^#quest\/([1-9]\d*)$/.exec(hash);
   const questId = questMatch ? BigInt(questMatch[1]) : null;
 
   function selectPage(page: PageDefinition) {
     setActivePage(page);
+    window.sessionStorage.setItem("cryptohabit-rpg:active-page", page.label);
 
     // при выборе раздела из адресной строки убирается id открытого квеста
     if (questId !== null) window.location.hash = "list";
@@ -58,7 +65,11 @@ export default function App() {
           onBackToBoard={() => selectPage(pages[0])}
         />
       );
+    } else if (activePage.label === "Судейство") {
+      // кнопка в пустом списке использует тот же переход, что и верхнее меню
+      content = <JudgePanel onGoToBoard={() => selectPage(pages[0])} />;
     } else {
+      const Page = activePage.Component;
       content = <Page />;
     }
   }
@@ -136,6 +147,8 @@ export default function App() {
 
                 return (
                   <>
+                    <GoldWallet key={`${chain.id}:${account.address}`} />
+
                     <button
                       className="app-header__wallet-button app-header__network-button"
                       type="button"
