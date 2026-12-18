@@ -1,6 +1,7 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useState, useSyncExternalStore } from "react";
 import { useAccount } from "wagmi";
+import GoldWallet from "./components/GoldWallet";
 import Inventory from "./pages/Inventory";
 import JudgePanel from "./pages/JudgePanel";
 import Profile from "./pages/Profile";
@@ -146,6 +147,8 @@ export default function App() {
 
                 return (
                   <>
+                    <GoldWallet key={`${chain.id}:${account.address}`} />
+
                     <button
                       className="app-header__wallet-button app-header__network-button"
                       type="button"
