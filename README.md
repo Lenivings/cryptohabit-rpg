@@ -48,6 +48,17 @@ RPG-гильдия привычек на смарт-контрактах
 | GuildRewards | NFT-предметы, опыт, уровни и здоровье         |
 | QuestManager | Управление квестами, голосованием и выплатами |
 
+### Покрытие тестами
+
+Покрытие строк на 19.12: **90.48%** (GoldToken 100%, GuildRewards 85.91%, QuestManager 94.34%; моки не считаются).
+CI падает, если покрытие ниже **75%**. Отчёт каждого запуска лежит в артефакте `coverage-contracts`.
+
+```bash
+cd contracts
+npx hardhat test --coverage
+node scripts/check-coverage.mjs 75
+```
+
 ## Казна гильдии
 
 Игровая валюта Guild Gold (GOLD) реализована на основе
