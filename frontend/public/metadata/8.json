@@ -1,0 +1,23 @@
+{
+  "name": "Ночная свеча",
+  "description": "Для поздней учёбы. Горит дольше, когда ты сосредоточен.",
+  "image": "/metadata/images/8.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Учёба"
+    },
+    {
+      "trait_type": "Мудрость",
+      "value": 2
+    },
+    {
+      "trait_type": "Фокус",
+      "value": 1
+    }
+  ]
+}

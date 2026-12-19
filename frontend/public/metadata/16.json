@@ -1,0 +1,23 @@
+{
+  "name": "Энергоядро",
+  "description": "Карманный реактор для долгих квестов.",
+  "image": "/metadata/images/16.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Редкая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Спорт"
+    },
+    {
+      "trait_type": "Выносливость",
+      "value": 5
+    },
+    {
+      "trait_type": "Энергия",
+      "value": 3
+    }
+  ]
+}

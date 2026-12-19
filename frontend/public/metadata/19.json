@@ -1,0 +1,23 @@
+{
+  "name": "Глитч-кристалл",
+  "description": "Сбой в матрице привычек. Никто не знает, как он работает.",
+  "image": "/metadata/images/19.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Эпическая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Код"
+    },
+    {
+      "trait_type": "Кодинг",
+      "value": 10
+    },
+    {
+      "trait_type": "Удача",
+      "value": 5
+    }
+  ]
+}

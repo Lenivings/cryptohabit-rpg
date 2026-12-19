@@ -1,0 +1,19 @@
+{
+  "name": "Свиток привычек",
+  "description": "Список дел, который светится, когда ты его выполняешь.",
+  "image": "/metadata/images/2.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Режим"
+    },
+    {
+      "trait_type": "Дисциплина",
+      "value": 3
+    }
+  ]
+}

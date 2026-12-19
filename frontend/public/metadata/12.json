@@ -1,0 +1,23 @@
+{
+  "name": "Кибер-визор",
+  "description": "Показывает только важные задачи, остальное размывает.",
+  "image": "/metadata/images/12.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Редкая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Код"
+    },
+    {
+      "trait_type": "Кодинг",
+      "value": 5
+    },
+    {
+      "trait_type": "Фокус",
+      "value": 3
+    }
+  ]
+}

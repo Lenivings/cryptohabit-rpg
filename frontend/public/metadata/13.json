@@ -1,0 +1,23 @@
+{
+  "name": "Кольцо стрика",
+  "description": "Камень ярче с каждым днём без пропусков.",
+  "image": "/metadata/images/13.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Редкая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Режим"
+    },
+    {
+      "trait_type": "Дисциплина",
+      "value": 5
+    },
+    {
+      "trait_type": "Сила воли",
+      "value": 3
+    }
+  ]
+}
