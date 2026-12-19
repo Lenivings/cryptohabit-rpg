@@ -32,12 +32,21 @@ jobs:
       - name: Компиляция
         run: npx hardhat compile
 
-      - name: Тесты
-        run: npx hardhat test
+      # Тесты запускаются один раз, вместе с подсчётом покрытия
+      - name: Тесты и покрытие
+        run: npx hardhat test --coverage
 
-      # Покрытие: включим позже, когда появятся тесты QuestManager и GuildRewards
-      # - name: Покрытие
-      #   run: npx hardhat test --coverage
+      # У Hardhat 3 нет своего порога: проверяем coverage/lcov.info, моки не считаем
+      - name: Порог покрытия 75%
+        run: node scripts/check-coverage.mjs 75
+
+      - name: Отчёт покрытия
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-contracts
+          path: contracts/coverage/
+          if-no-files-found: ignore
 
   frontend:
     name: Фронтенд
