@@ -1,0 +1,19 @@
+{
+  "name": "Зелье фокуса",
+  "description": "Глоток неоновой концентрации: полчаса без соцсетей.",
+  "image": "/metadata/images/1.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Фокус"
+    },
+    {
+      "trait_type": "Фокус",
+      "value": 3
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Том конспектов",
+  "description": "Всё, что ты узнал за неделю, в одном месте.",
+  "image": "/metadata/images/7.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Учёба"
+    },
+    {
+      "trait_type": "Мудрость",
+      "value": 3
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Энергетик",
+  "description": "На вкус как спринт к дедлайну.",
+  "image": "/metadata/images/5.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Код"
+    },
+    {
+      "trait_type": "Кодинг",
+      "value": 2
+    },
+    {
+      "trait_type": "Энергия",
+      "value": 1
+    }
+  ]
+}

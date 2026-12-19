@@ -1,0 +1,19 @@
+{
+  "name": "Ключ рутины",
+  "description": "Каждый день открывает одну и ту же дверь. В этом и смысл.",
+  "image": "/metadata/images/6.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Обычная"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Режим"
+    },
+    {
+      "trait_type": "Дисциплина",
+      "value": 3
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Корона гильдии",
+  "description": "Её носят те, кому гильдия доверяет судить.",
+  "image": "/metadata/images/18.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Эпическая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Любая"
+    },
+    {
+      "trait_type": "Харизма",
+      "value": 8
+    },
+    {
+      "trait_type": "Дисциплина",
+      "value": 7
+    }
+  ]
+}

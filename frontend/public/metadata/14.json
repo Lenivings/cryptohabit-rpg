@@ -1,0 +1,23 @@
+{
+  "name": "Наушники потока",
+  "description": "Шум выключен, поток включён.",
+  "image": "/metadata/images/14.png",
+  "attributes": [
+    {
+      "trait_type": "Редкость",
+      "value": "Редкая"
+    },
+    {
+      "trait_type": "Сфера",
+      "value": "Фокус"
+    },
+    {
+      "trait_type": "Фокус",
+      "value": 5
+    },
+    {
+      "trait_type": "Мудрость",
+      "value": 3
+    }
+  ]
+}
