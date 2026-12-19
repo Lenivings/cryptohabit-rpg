@@ -9,4 +9,10 @@ contract MockGoldToken is ERC20 {
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
     }
+
+    // Функция сжигания токенов на аккаунте.
+    // Нужна для тестирования защиты от underflow при нарушении финансового инварианта в QuestManager.
+    function burn(address from, uint256 amount) external {
+        _burn(from, amount);
+    }
 }
