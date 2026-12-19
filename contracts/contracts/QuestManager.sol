@@ -392,10 +392,6 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
         uint256 judgeReward =
             (quest.stake * JUDGE_REWARD_PERCENT) / 100;
 
-        if (judgeReward < MIN_JUDGE_REWARD) {
-            judgeReward = MIN_JUDGE_REWARD;
-        }
-
         // Выплачиваем только судьям, проголосовавшим за победившую сторону.
         if (payJudges) {
             for (uint256 i = 0; i < quest.judges.length; ++i) {
@@ -445,10 +441,6 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     ) internal pure returns (uint256) {
         uint256 playerBonus = (stake * PLAYER_BONUS_PERCENT) / 100;
         uint256 rewardPerJudge = (stake * JUDGE_REWARD_PERCENT) / 100;
-
-        if (rewardPerJudge < MIN_JUDGE_REWARD) {
-            rewardPerJudge = MIN_JUDGE_REWARD;
-        }
 
         return playerBonus + rewardPerJudge * judgesCount;
     }
