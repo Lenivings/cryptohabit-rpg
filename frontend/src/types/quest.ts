@@ -6,6 +6,7 @@ export const questStatuses = {
   ProofSubmitted: 1,
   Completed: 2,
   Failed: 3,
+  Expired: 4,
 } as const;
 
 export type QuestStatus = (typeof questStatuses)[keyof typeof questStatuses];
@@ -52,4 +53,6 @@ export type QuestEntry = {
   createdAt?: bigint;
   judgeVotes?: Partial<Record<Address, "for" | "against">>;
   proofSubmittedAt?: bigint;
+  // описание пруфа хранится отдельно от структуры квеста в контракте
+  proofDescription?: string;
 };

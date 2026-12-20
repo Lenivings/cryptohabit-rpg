@@ -1,4 +1,5 @@
 :root {
+  /* фон, панели и текст */
   --color-bg: #0b0a14;
   --color-surface: #15132a;
   --color-surface-raised: #1e1b3a;
@@ -6,14 +7,33 @@
   --color-ink: #edebff;
   --color-ink-muted: #9a96c4;
   --color-ink-soft: #c4bcdf;
-  --color-placeholder: #9a93bf;
+  --color-placeholder: #5d5990;
 
+  /* акценты и цвета состояний */
   --color-neon-cyan: #3df5ff;
   --color-neon-magenta: #ff3dcb;
   --color-gold: #ffc83d;
   --color-acid: #c6ff3d;
   --color-danger: #ff4d5e;
+  --color-violet: #7a6cff;
+  --color-on-neon: #0b0a14;
 
+  /* цвета рамок и свечения по редкости */
+  --rarity-common: var(--color-neon-cyan);
+  --rarity-rare: var(--color-neon-magenta);
+  --rarity-epic: var(--color-gold);
+
+  --rarity-common-glow: 0 0 22px 0
+    color-mix(in srgb, var(--rarity-common) 40%, transparent);
+  --rarity-rare-glow: 0 0 22px 0
+    color-mix(in srgb, var(--rarity-rare) 40%, transparent);
+  --rarity-epic-glow: 0 0 22px 0
+    color-mix(in srgb, var(--rarity-epic) 40%, transparent);
+
+  /* общая пиксельная тень */
+  --shadow-pixel: 4px 4px 0 #000;
+
+  /* размеры отступов */
   --space-4: 4px;
   --space-6: 6px;
   --space-8: 8px;
@@ -23,10 +43,12 @@
   --space-32: 32px;
   --space-40: 40px;
 
+  /* радиусы скругления */
   --radius-small: 4px;
   --radius-control: 6px;
   --radius-panel: 8px;
 
+  /* шрифты и размеры пиксельного текста */
   --pixel: "Press Start 2P", ui-monospace, monospace;
   --heading: "Tektur Variable", system-ui, sans-serif;
   --sans: "Manrope Variable", system-ui, sans-serif;

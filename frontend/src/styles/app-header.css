@@ -1,3 +1,4 @@
+/* фон шапки и нижняя граница */
 .app-header {
   border-block-end: 2px solid var(--color-line);
   background: var(--color-surface);
@@ -14,6 +15,7 @@
   padding-inline: var(--space-32);
 }
 
+/* общие стили логотипа и вкладок */
 .app-header__brand,
 .app-header__nav button {
   padding: 0;
@@ -32,11 +34,12 @@
   white-space: nowrap;
 }
 
+/* расположение вкладок и цвет активного раздела */
 .app-header__nav {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-4) var(--space-32);
+  gap: var(--space-4) 20px;
 }
 
 .app-header__nav button {
@@ -55,16 +58,20 @@
   min-inline-size: 189px;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-16);
+  gap: var(--space-12);
 }
 
+/* баланс золота в шапке */
 .app-header__gold-balance {
   color: var(--color-gold);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 15px;
   white-space: nowrap;
 }
 
+/* общие стили кнопок в блоке аккаунта */
 .app-header__wallet-button {
   display: inline-flex;
   box-sizing: border-box;
@@ -89,6 +96,352 @@
   color: var(--color-ink);
 }
 
+/* область нажатия выше золотой части кнопки */
+.app-header__claim-button[data-ready="true"],
+.app-header__claim-button[data-waiting="true"],
+.app-header__claim-button[data-success="true"],
+.app-header__claim-button[data-cooldown="true"],
+.app-header__claim-button[data-error="true"] {
+  min-block-size: 41.49px;
+  padding: 0 3.19px 3.19px 0;
+  border: 0;
+}
+
+/* золотая кнопка доступной выдачи */
+.app-header__claim-face {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  min-inline-size: 146.81px;
+  min-block-size: 27.13px;
+  align-items: center;
+  justify-content: center;
+  gap: 6.38px;
+  padding-inline: 9.57px;
+  border: 1.6px solid var(--color-gold);
+  background: var(--color-gold);
+  box-shadow: 2.39px 3.19px 0 #58462f;
+  color: var(--color-on-neon);
+  font-family: var(--heading, "Tektur Variable", Tektur, sans-serif);
+  font-size: 10.37px;
+  font-weight: 600;
+  line-height: 15.96px;
+}
+
+/* пиксельная монета слева от подписи */
+.app-header__claim-face::before {
+  inline-size: 12.77px;
+  block-size: 12.77px;
+  flex: none;
+  background:
+    linear-gradient(var(--color-on-neon) 0 0) center / 25% 25% no-repeat,
+    linear-gradient(#fff1b0 0 0) center / 50% 75% no-repeat,
+    linear-gradient(#fff1b0 0 0) center / 75% 50% no-repeat,
+    var(--color-on-neon);
+  clip-path: polygon(
+    12.5% 0,
+    87.5% 0,
+    87.5% 12.5%,
+    100% 12.5%,
+    100% 87.5%,
+    87.5% 87.5%,
+    87.5% 100%,
+    12.5% 100%,
+    12.5% 87.5%,
+    0 87.5%,
+    0 12.5%,
+    12.5% 12.5%
+  );
+  content: "";
+}
+
+/* розовый индикатор в углу доступной кнопки */
+.app-header__claim-face::after {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 6.38px;
+  block-size: 6.38px;
+  background: var(--color-neon-magenta);
+  content: "";
+}
+
+/* заливка и свечение доступной кнопки при наведении */
+@media (hover: hover) {
+  .app-header__claim-button[data-ready="true"]:hover .app-header__claim-face {
+    border-color: #ffd96b;
+    background: #ffd96b;
+    box-shadow:
+      4px 4px 0 #58462f,
+      0 0 14.36px color-mix(in srgb, var(--color-gold) 50%, transparent);
+  }
+
+  .app-header__claim-button[data-ready="true"]:hover
+    .app-header__claim-face::after {
+    opacity: 0.8;
+  }
+}
+
+/* при нажатии кнопка темнеет, тень и индикатор скрываются */
+.app-header__claim-button[data-ready="true"]:active .app-header__claim-face {
+  border-color: #e6b02f;
+  background: #e6b02f;
+  box-shadow: none;
+}
+
+.app-header__claim-button[data-ready="true"]:active
+  .app-header__claim-face::after {
+  visibility: hidden;
+}
+
+/* общее оформление ожидания подписи и подтверждения в блоке */
+.app-header__claim-button[data-waiting="true"] .app-header__claim-face {
+  border-color: var(--color-gold);
+  background-color: color-mix(in srgb, var(--color-gold) 8%, transparent);
+  background-image: image-set(url("/assets/bg/stripe-tile-gold.png") 1.2533x);
+  background-origin: border-box;
+  background-repeat: repeat;
+  color: var(--color-gold);
+}
+
+/* три квадратика индикатора ожидания */
+.app-header__claim-button[data-waiting="true"] .app-header__claim-face::before {
+  block-size: 3.19px;
+  clip-path: none;
+  background: linear-gradient(
+    to right,
+    transparent 0 3.125%,
+    var(--color-gold) 3.125% 28.125%,
+    transparent 28.125% 40.625%,
+    color-mix(in srgb, var(--color-gold) 60%, transparent) 40.625% 65.625%,
+    transparent 65.625% 78.125%,
+    color-mix(in srgb, var(--color-gold) 30%, transparent) 78.125% 100%
+  );
+}
+
+/* розовый индикатор скрывается во время ожидания */
+.app-header__claim-button[data-waiting="true"] .app-header__claim-face::after {
+  visibility: hidden;
+}
+
+/* зеленая рамка и свечение после успешной выдачи */
+.app-header__claim-button[data-success="true"] .app-header__claim-face {
+  border-color: var(--color-acid);
+  background-color: color-mix(in srgb, var(--color-acid) 10%, transparent);
+  color: var(--color-acid);
+  box-shadow:
+    2.39px 2.39px 0 #3d4d1a,
+    0 0 12.77px color-mix(in srgb, var(--color-acid) 50%, transparent);
+}
+
+/* пиксельная галочка вместо монеты */
+.app-header__claim-button[data-success="true"] .app-header__claim-face::before {
+  background: currentColor;
+  clip-path: polygon(
+    75% 12.5%,
+    100% 12.5%,
+    100% 37.5%,
+    87.5% 37.5%,
+    87.5% 50%,
+    75% 50%,
+    75% 62.5%,
+    62.5% 62.5%,
+    62.5% 75%,
+    50% 75%,
+    50% 87.5%,
+    25% 87.5%,
+    25% 75%,
+    12.5% 75%,
+    12.5% 50%,
+    37.5% 50%,
+    37.5% 62.5%,
+    50% 62.5%,
+    50% 50%,
+    62.5% 50%,
+    62.5% 37.5%,
+    75% 37.5%
+  );
+}
+
+/* розовый индикатор скрывается после выдачи */
+.app-header__claim-button[data-success="true"] .app-header__claim-face::after {
+  visibility: hidden;
+}
+
+/* сумма награды набрана моноширинным шрифтом */
+.app-header__claim-amount {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+/* фон и рамка таймера */
+.app-header__claim-button[data-cooldown="true"] {
+  cursor: default;
+}
+
+.app-header__claim-button[data-cooldown="true"] .app-header__claim-face {
+  justify-content: flex-start;
+  border-color: var(--color-line);
+  background: var(--color-surface-raised);
+  box-shadow: none;
+  color: var(--color-ink-muted);
+}
+
+/* приглушенная иконка часов со стрелками */
+.app-header__claim-button[data-cooldown="true"]
+  .app-header__claim-face::before {
+  background:
+    linear-gradient(currentColor 0 0) 57.14% 40% / 12.5% 37.5% no-repeat,
+    linear-gradient(currentColor 0 0) 66.67% 57.14% / 25% 12.5% no-repeat,
+    linear-gradient(var(--color-surface-raised) 0 0) center / 75% 50% no-repeat,
+    linear-gradient(var(--color-surface-raised) 0 0) center / 50% 75% no-repeat,
+    currentColor;
+  opacity: 0.44;
+}
+
+.app-header__claim-button[data-cooldown="true"] .app-header__claim-face::after {
+  visibility: hidden;
+}
+
+/* цифры таймера выровнены по правому краю */
+.app-header__claim-time {
+  margin-inline-start: auto;
+  color: var(--color-ink);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+/* полоска прогресса поверх нижней рамки */
+.app-header__claim-progress {
+  position: absolute;
+  inset-inline: -1.6px;
+  inset-block-end: -1.6px;
+  block-size: 1.6px;
+  transform-origin: left center;
+  background: color-mix(in srgb, var(--color-gold) 80%, transparent);
+  pointer-events: none;
+}
+
+/* обертка привязывает подсказку к кнопке */
+.app-header__claim {
+  position: relative;
+  display: inline-flex;
+}
+
+/* подсказка с датой следующей выдачи */
+.app-header__claim-tooltip {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 50%;
+  inset-block-end: calc(100% + 1px);
+  display: flex;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 16px);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 3.19px;
+  padding: 4.79px 7.98px;
+  border: 1.6px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-ink-muted);
+  font-family: var(--body, "Manrope Variable", Manrope, sans-serif);
+  font-size: 9.57px;
+  font-weight: 500;
+  line-height: 15.96px;
+  text-align: center;
+  transform: translateX(-50%);
+  visibility: hidden;
+}
+
+.app-header__claim-tooltip-time {
+  color: var(--color-ink);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+/* стрелка соединяет подсказку с таймером */
+.app-header__claim-tooltip::after {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: -4.79px;
+  box-sizing: border-box;
+  inline-size: 6.38px;
+  block-size: 6.38px;
+  border-inline-end: 1.6px solid var(--color-line);
+  border-block-end: 1.6px solid var(--color-line);
+  background: var(--color-bg);
+  transform: translateX(-50%) rotate(45deg);
+  content: "";
+}
+
+/* у верхнего края окна подсказка открывается снизу */
+.app-header__claim-tooltip[data-below="true"] {
+  inset-block-start: calc(100% - 2px);
+  inset-block-end: auto;
+}
+
+.app-header__claim-tooltip[data-below="true"]::after {
+  inset-block-start: -4.79px;
+  inset-block-end: auto;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+/* подсказка показывается при наведении или фокусе с клавиатуры */
+.app-header__claim:hover .app-header__claim-tooltip,
+.app-header__claim-button:focus-visible + .app-header__claim-tooltip {
+  visibility: visible;
+}
+
+/* красная рамка и тень кнопки повторной попытки */
+.app-header__claim-button[data-error="true"] .app-header__claim-face {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  color: var(--color-danger);
+  box-shadow: 2.39px 2.39px 0 #4d1d26;
+}
+
+/* пиксельный значок предупреждения */
+.app-header__claim-button[data-error="true"] .app-header__claim-face::before {
+  background:
+    linear-gradient(#2a0f14 0 0) 50% 40% / 25% 37.5% no-repeat,
+    linear-gradient(#2a0f14 0 0) 50% 85.71% / 25% 12.5% no-repeat,
+    currentColor;
+  clip-path: polygon(
+    37.5% 0,
+    62.5% 0,
+    62.5% 12.5%,
+    75% 12.5%,
+    75% 37.5%,
+    87.5% 37.5%,
+    87.5% 62.5%,
+    100% 62.5%,
+    100% 100%,
+    0 100%,
+    0 62.5%,
+    12.5% 62.5%,
+    12.5% 37.5%,
+    25% 37.5%,
+    25% 12.5%,
+    37.5% 12.5%
+  );
+}
+
+.app-header__claim-button[data-error="true"] .app-header__claim-face::after {
+  visibility: hidden;
+}
+
+/* текст ошибки для экранного диктора */
+.app-header__claim-announcement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* выделение кнопки при неподдерживаемой сети */
 .app-header__wallet-button--error {
   border-color: var(--color-danger);
   color: var(--color-danger);
@@ -101,37 +454,36 @@
   object-fit: contain;
 }
 
+/* обводка кнопок при переходе с клавиатуры */
 .app-header button:focus-visible {
   outline: 2px solid var(--color-neon-cyan);
   outline-offset: 3px;
 }
 
-/* на средней ширине вкладки переносятся под логотип и кошелек */
+/* вкладки занимают отдельную строку, а аккаунт переносится по мере необходимости */
 @media (max-width: 1240px) {
   .app-header__inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    flex-wrap: wrap;
     gap: var(--space-8) var(--space-16);
     padding: 10px clamp(var(--space-16), 3vw, var(--space-32));
   }
 
-  .app-header__brand {
-    justify-self: start;
-  }
-
   .app-header__wallet {
-    grid-column: 2;
-    grid-row: 1;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
     min-inline-size: 0;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
   }
 
   .app-header__nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    order: 1;
+    flex-basis: 100%;
     gap: var(--space-4) var(--space-16);
   }
 }
 
+/* размеры вкладок и кнопок аккаунта на небольших экранах */
 @media (max-width: 760px) {
   .app-header__nav button {
     font-size: clamp(11px, 2.2vw, 14px);
@@ -140,27 +492,6 @@
 
   .app-header__wallet-button {
     min-block-size: 36px;
-  }
-}
-
-/* на телефоне у каждого блока шапки своя строка */
-@media (max-width: 480px) {
-  .app-header__inner {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .app-header__brand,
-  .app-header__wallet {
-    justify-self: center;
-  }
-
-  .app-header__wallet {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .app-header__nav {
-    grid-row: 3;
   }
 }
 
@@ -176,5 +507,22 @@
     min-block-size: 36px;
     font-size: clamp(10px, 2.8vw, 14px);
     line-height: 1.4;
+  }
+}
+
+/* на телефоне логотип и блок аккаунта располагаются по центру */
+@media (max-width: 480px) {
+  .app-header__inner {
+    justify-content: center;
+  }
+
+  .app-header__brand {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .app-header__wallet {
+    justify-content: center;
+    margin-inline-start: 0;
   }
 }

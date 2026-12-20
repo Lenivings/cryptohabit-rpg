@@ -1,0 +1,136 @@
+/* общая ширина экрана */
+.inventory {
+  display: grid;
+  gap: var(--space-24);
+  width: min(1128px, calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: 44px var(--space-40);
+}
+
+.inventory__title {
+  margin: 0;
+  font-family: var(--pixel);
+  font-size: clamp(20px, 4vw, var(--pixel-size-large));
+  line-height: 1.25;
+}
+
+/* счетчик и подсказка о закрытых картах */
+.inventory__summary {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 400 15px / 1.5 var(--sans);
+}
+
+/* при нехватке места кнопки переносятся на следующую строку */
+.inventory__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+/* обычное состояние кнопки фильтра */
+.inventory__filter {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: 600 13px / 20px var(--heading);
+  cursor: pointer;
+}
+
+/* выбранный фильтр выделяется голубой рамкой и текстом */
+.inventory__filter[aria-pressed="true"] {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-neon-cyan);
+}
+
+/* при переходе клавишей Tab видна кнопка в фокусе */
+.inventory__filter:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 3px;
+}
+
+/* место под кольцо сохраняет пропорции макета */
+.inventory__ring {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1128 / 650;
+  min-height: 220px;
+  padding: var(--space-24);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+/* сообщение пустого инвентаря ставится по центру панели */
+.inventory__ring-empty {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 400 15px / 1.5 var(--sans);
+  text-align: center;
+}
+
+/* между заголовком и сеткой оставляется отступ */
+.inventory__collection {
+  display: grid;
+  gap: var(--space-16);
+}
+
+/* счетчик располагается справа от заголовка */
+.inventory__collection-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+
+.inventory__collection-header h2 {
+  margin: 0;
+  font: 700 18px / 1 var(--heading);
+}
+
+.inventory__collection-count {
+  color: var(--color-ink-muted);
+  font: 400 12px / 15px var(--mono);
+  white-space: nowrap;
+}
+
+/* при ширине 1128px помещается восемь ячеек по 120px */
+.inventory__collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
+  gap: var(--space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* между карточкой и подписью оставляется 8px */
+.inventory__collection-item {
+  display: grid;
+  gap: var(--space-8);
+}
+
+/* временное оформление закрытой ячейки до подключения SealedFlip */
+.inventory__collection-card {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid var(--color-line);
+  /* текстура закрытой карточки повторяется по всей ячейке */
+  background: var(--color-surface) url("/assets/bg/stripe-tile.png") repeat;
+  color: var(--color-ink-muted);
+  font: 400 20px / 1 var(--pixel);
+}
+
+/* для закрытого предмета выводятся три вопросительных знака */
+.inventory__collection-caption {
+  color: #5d5990;
+  font: 600 11px / 20px var(--heading);
+  text-align: center;
+}

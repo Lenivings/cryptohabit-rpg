@@ -1,16 +1,25 @@
+/* карточка игрока слева, плитки и списки справа */
 .profile {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 15fr);
+  align-items: start;
+  column-gap: var(--space-24);
+  row-gap: var(--space-32);
   width: min(1128px, calc(100% - 48px));
   margin-inline: auto;
   padding-block: 44px var(--space-40);
 }
 
+/* заголовок занимает обе колонки */
 .profile__title {
-  margin: 0 0 var(--space-32);
+  grid-column: 1 / -1;
+  margin: 0;
   font-family: var(--pixel);
   font-size: clamp(20px, 4vw, var(--pixel-size-large));
   line-height: 1.25;
 }
 
+/* карточка объединяет данные игрока и шкалы XP и HP */
 .profile-progress {
   box-sizing: border-box;
   display: grid;
@@ -22,7 +31,35 @@
   background: var(--color-surface);
 }
 
+/* аватар и данные игрока размещаются в двух колонках */
 .profile-progress__identity {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-16);
+}
+
+/* пиксельная картинка центрируется внутри рамки */
+.profile-progress__avatar {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border: 2px solid var(--color-neon-cyan);
+  background: var(--color-bg);
+  box-shadow: 0 0 24px rgb(61 245 255 / 30%);
+}
+
+.profile-progress__avatar img {
+  display: block;
+  width: 80px;
+  height: 80px;
+  image-rendering: pixelated;
+}
+
+/* уровень, адрес и звание идут друг под другом */
+.profile-progress__name {
   display: grid;
   justify-items: start;
   gap: var(--space-4);
@@ -30,19 +67,26 @@
 
 .profile-progress__level {
   color: var(--color-neon-cyan);
-  font: 700 22px / 28px var(--heading);
+  font: 700 22px / 40px var(--heading);
 }
 
 .profile-progress__address {
-  color: var(--color-ink-soft);
-  font: 400 12px / 16px var(--mono);
+  color: var(--color-ink);
+  font: 400 14px / 15px var(--mono);
 }
 
+.profile-progress__rank {
+  color: var(--color-ink-muted);
+  font: 400 13px / 15px var(--sans);
+}
+
+/* подпись, полоса и пояснение идут друг под другом */
 .profile-progress__row {
   display: grid;
-  gap: var(--space-4);
+  gap: 6px;
 }
 
+/* цвет используется для заполнения полосы и ее значения */
 .profile-progress__row[data-stat="xp"] {
   --progress-fill: var(--color-neon-cyan);
 }
@@ -51,6 +95,7 @@
   --progress-fill: var(--color-danger);
 }
 
+/* название шкалы слева, текущее значение справа */
 .profile-progress__labels {
   display: flex;
   flex-wrap: wrap;
@@ -58,16 +103,18 @@
   align-items: baseline;
   gap: var(--space-8);
   color: var(--color-ink-muted);
-  font: 500 11px / 16px var(--heading);
+  font: 600 11px / 16px var(--heading);
 }
 
 .profile-progress__value {
   color: var(--progress-fill);
-  font: 400 11px / 15px var(--mono);
+  font: 400 12px / 16px var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
+/* высота полосы указана вместе с рамкой */
 .profile-progress__bar {
+  box-sizing: border-box;
   display: block;
   width: 100%;
   height: 12px;
@@ -78,6 +125,7 @@
   accent-color: var(--progress-fill);
 }
 
+/* фон и заполнение полосы задаются отдельно для браузеров */
 .profile-progress__bar::-webkit-progress-bar {
   background: var(--color-bg);
 }
@@ -90,10 +138,11 @@
   background: var(--progress-fill);
 }
 
+/* общий стиль пояснений и цветовых акцентов */
 .profile-progress__hint {
   margin: 0;
   color: var(--color-ink-muted);
-  font: 400 11px / 15px var(--sans);
+  font: 400 12px / 15px var(--sans);
 }
 
 .profile-progress__hint [data-tone="success"] {
@@ -102,4 +151,190 @@
 
 .profile-progress__hint [data-tone="danger"] {
   color: var(--color-danger);
+}
+
+/* характеристики отделяются от шкал XP и HP */
+.profile-attributes {
+  display: grid;
+  gap: var(--space-16);
+  padding-block-start: var(--space-16);
+  border-block-start: 2px solid var(--color-line);
+}
+
+.profile-attributes h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font: 700 18px / 15px var(--heading);
+}
+
+.profile-attributes__list {
+  display: grid;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* название слева, полоса посередине, значение справа */
+.profile-attributes__row {
+  display: grid;
+  grid-template-columns: minmax(85px, 110px) minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 35px;
+  color: var(--color-ink-muted);
+  font: 400 14px / 15px var(--sans);
+}
+
+.profile-attributes__value {
+  color: var(--color-ink);
+  font: 400 14px / 15px var(--mono);
+  text-align: right;
+}
+
+.profile-attributes__bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  background: var(--color-bg);
+  accent-color: #7a6cff;
+}
+
+.profile-attributes__bar::-webkit-progress-bar {
+  background: var(--color-bg);
+}
+
+.profile-attributes__bar::-webkit-progress-value {
+  background: #7a6cff;
+}
+
+.profile-attributes__bar::-moz-progress-bar {
+  background: #7a6cff;
+}
+
+.profile__side {
+  display: grid;
+  gap: var(--space-24);
+  min-width: 0;
+}
+
+/* четыре плитки делят правую колонку поровну */
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin: 0;
+}
+
+.profile-stats__tile {
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 88px;
+  padding: 16px 20px;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.profile-stats__tile dt {
+  color: var(--color-ink-muted);
+  font: 600 13px / 16px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.profile-stats__tile dd {
+  margin: 0;
+  color: var(--color-ink);
+  font: 400 24px / 30px var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.profile-stats__tile [data-tone="success"] {
+  color: var(--color-acid);
+}
+
+.profile-stats__tile [data-tone="items"] {
+  color: var(--color-neon-magenta);
+}
+
+.profile-stats__tile [data-tone="gold"] {
+  color: var(--color-gold);
+}
+
+@media (max-width: 900px) {
+  .profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .profile-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-stats__tile {
+    padding-inline: var(--space-12);
+  }
+}
+
+/* панель последних предметов располагается под плитками */
+.profile-recent,
+.profile-history {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-16);
+  min-width: 0;
+  padding: var(--space-24);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+/* заголовок слева, переход в инвентарь справа */
+.profile-recent__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.profile-recent__header h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font: 700 18px / 30px var(--heading);
+}
+
+.profile-recent__link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-neon-cyan);
+  font: 600 13px / 30px var(--heading);
+  cursor: pointer;
+}
+
+.profile-recent__link:hover {
+  text-decoration: underline;
+}
+
+.profile-recent__link:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 3px;
+}
+
+/* история располагается под последними предметами */
+.profile-history {
+  gap: 10px;
+}
+
+.profile-history h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font: 700 18px / 15px var(--heading);
 }
