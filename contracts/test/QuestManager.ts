@@ -1385,7 +1385,7 @@ describe("QuestManager", function () {
     });
 
     describe("finalizeQuest timeout", function () {
-        it("Should fail quest when voting period ends without majority", async function () {
+        it("Should expire quest when voting period ends without majority", async function () {
             const {
                 ethers,
                 player,
@@ -1415,19 +1415,23 @@ describe("QuestManager", function () {
             ]);
             await ethers.provider.send("evm_mine", []);
 
+            const questBeforeFinalize = await questManager.getQuest(1);
+
             await expect(
                 questManager.finalizeQuest(1)
             )
-                .to.emit(questManager, "QuestResolved")
-                .withArgs(1, player.address, false);
+                .to.emit(questManager, "QuestExpired")
+                .withArgs(1, questBeforeFinalize.stake, judges.map(
+                    (judge: any) => judge.address
+                ));
 
             const quest = await questManager.getQuest(1);
 
-            expect(quest.status).to.equal(3); // Failed
+            expect(quest.status).to.equal(4); // Expired
 
             // Игрок теряет ставку.
             expect(await gold.balanceOf(player.address)).to.equal(
-                playerBalanceBefore
+                playerBalanceBefore + quest.stake
             );
 
             // Судьи не получают награды.
@@ -1435,18 +1439,155 @@ describe("QuestManager", function () {
                 expect(await gold.balanceOf(judge.address)).to.equal(0);
             }
 
-            // Ставка остаётся в контракте.
+            // Ставка возвращена игроку.
             expect(await gold.balanceOf(await questManager.getAddress()))
-                .to.equal(contractBalanceBefore);
+                .to.equal(contractBalanceBefore - quest.stake);
 
             // Резервы освобождены.
             expect(await questManager.activeStakes()).to.equal(0);
             expect(await questManager.reservedRewards()).to.equal(0);
             expect(await questManager.questReservedRewards(1)).to.equal(0);
 
-            // Игрок получает штраф, но не награду.
-            expect(await guildRewards.penalizePlayerCalls()).to.equal(1);
+            // Игрок не получает штраф и награду.
+            expect(await guildRewards.penalizePlayerCalls()).to.equal(0);
             expect(await guildRewards.rewardPlayerCalls()).to.equal(0);
+
+            // Все три судьи промолчали и получили штраф.
+            expect(await guildRewards.penalizeJudgeCalls()).to.equal(3);
+
+            for (const judge of judges) {
+                expect(
+                    await guildRewards.judgePenalizeCalls(judge.address)
+                ).to.equal(1);
+            }
+        });
+
+        it("Should penalize only judges who did not vote before expiration", async function () {
+            const {
+                ethers,
+                player,
+                judges,
+                gold,
+                guildRewards,
+                questManager,
+                deadline,
+            } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            // Один голос за, один против.
+            await questManager.connect(judges[0]).vote(1, true);
+            await questManager.connect(judges[1]).vote(1, false);
+
+            const votingDeadline =
+                deadline + Number(await questManager.VOTING_PERIOD());
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                votingDeadline,
+            ]);
+            await ethers.provider.send("evm_mine", []);
+
+            const questBeforeFinalize = await questManager.getQuest(1);
+
+            await expect(questManager.finalizeQuest(1))
+                .to.emit(questManager, "QuestExpired")
+                .withArgs(1, questBeforeFinalize.stake, [judges[2].address]);
+
+            const quest = await questManager.getQuest(1);
+
+            expect(quest.status).to.equal(4); // Expired
+            expect(quest.votesFor).to.equal(1);
+            expect(quest.votesAgainst).to.equal(1);
+
+            // Штраф только судье, который не проголосовал.
+            expect(await guildRewards.penalizeJudgeCalls()).to.equal(1);
+
+            expect(
+                await guildRewards.judgePenalizeCalls(judges[0].address)
+            ).to.equal(0);
+
+            expect(
+                await guildRewards.judgePenalizeCalls(judges[1].address)
+            ).to.equal(0);
+
+            expect(
+                await guildRewards.judgePenalizeCalls(judges[2].address)
+            ).to.equal(1);
+
+            // Игрок не получает штраф и награду.
+            expect(await guildRewards.penalizePlayerCalls()).to.equal(0);
+            expect(await guildRewards.rewardPlayerCalls()).to.equal(0);
+
+            // Судьи не получают выплат.
+            for (const judge of judges) {
+                expect(await gold.balanceOf(judge.address)).to.equal(0);
+            }
+        });
+
+        it("Should reject repeated finalizeQuest after expiration", async function () {
+            const {
+                ethers,
+                player,
+                questManager,
+                deadline,
+            } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            const votingDeadline =
+                deadline + Number(await questManager.VOTING_PERIOD());
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                votingDeadline,
+            ]);
+            await ethers.provider.send("evm_mine", []);
+
+            await questManager.finalizeQuest(1);
+
+            await expect(
+                questManager.finalizeQuest(1)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "WrongStatus"
+            ).withArgs(4); // Expired
+        });
+
+        it("Should reject vote on expired quest", async function () {
+            const {
+                ethers,
+                judges,
+                player,
+                questManager,
+                deadline,
+            } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            const votingDeadline =
+                deadline + Number(await questManager.VOTING_PERIOD());
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                votingDeadline,
+            ]);
+            await ethers.provider.send("evm_mine", []);
+
+            await questManager.finalizeQuest(1);
+
+            await expect(
+                questManager.connect(judges[0]).vote(1, true)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "WrongStatus"
+            ).withArgs(4); // Expired
         });
 
         it("Should fail quest when proof was not submitted before deadline", async function () {

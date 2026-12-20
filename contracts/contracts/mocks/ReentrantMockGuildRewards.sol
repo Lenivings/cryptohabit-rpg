@@ -17,6 +17,7 @@ contract ReentrantMockGuildRewards is IGuildRewards {
 
     uint256 public rewardPlayerCalls;
     uint256 public penalizePlayerCalls;
+    uint256 public penalizeJudgeCalls;
 
     mapping(address => uint256) public playerLevels;
 
@@ -40,6 +41,11 @@ contract ReentrantMockGuildRewards is IGuildRewards {
 
     function penalizePlayer(address) external override {
         penalizePlayerCalls++;
+        _attack();
+    }
+
+    function penalizeJudge(address) external override {
+        penalizeJudgeCalls++;
         _attack();
     }
 
