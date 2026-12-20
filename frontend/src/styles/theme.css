@@ -17,6 +17,7 @@
   --color-danger: #ff4d5e;
   --color-violet: #7a6cff;
   --color-on-neon: #0b0a14;
+  --color-status-draw: #b8b4e8;
 
   /* цвета рамок и свечения по редкости */
   --rarity-common: var(--color-neon-cyan);
