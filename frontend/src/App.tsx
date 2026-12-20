@@ -2,6 +2,7 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useState, useSyncExternalStore } from "react";
 import { useAccount } from "wagmi";
 import GoldWallet from "./components/GoldWallet";
+import CreateQuest from "./pages/CreateQuest";
 import Inventory from "./pages/Inventory";
 import JudgePanel from "./pages/JudgePanel";
 import Profile from "./pages/Profile";
@@ -31,6 +32,8 @@ function getHash() {
 
 export default function App() {
   const { address, isConnected, chain } = useAccount();
+
+  // выбранная вкладка восстанавливается после обновления страницы
   const [activePage, setActivePage] = useState<PageDefinition>(() => {
     const savedPage = window.sessionStorage.getItem(
       "cryptohabit-rpg:active-page",
@@ -40,24 +43,35 @@ export default function App() {
   });
   const hash = useSyncExternalStore(subscribeToHash, getHash);
 
-  // выбранная вкладка запоминается для возврата из квеста
+  // числовой id в адресе открывает карточку квеста
   const questMatch = /^#quest\/([1-9]\d*)$/.exec(hash);
   const questId = questMatch ? BigInt(questMatch[1]) : null;
 
+  // экран создания открывается по отдельному адресу
+  const isCreatingQuest = hash === "#quest/new";
+
+  // экран создания относится к вкладке доски квестов
+  const selectedPage = isCreatingQuest ? pages[0] : activePage;
+
   function selectPage(page: PageDefinition) {
+    // выбранная вкладка запоминается для возврата после обновления
     setActivePage(page);
     window.sessionStorage.setItem("cryptohabit-rpg:active-page", page.label);
 
-    // при выборе раздела из адресной строки убирается id открытого квеста
-    if (questId !== null) window.location.hash = "list";
+    // при выборе раздела закрывается экран квеста или формы
+    if (questId !== null || isCreatingQuest) {
+      window.location.hash = "list";
+    }
   }
 
+  // начальное сообщение отображается до подключения кошелька
   let content = <p>Подключи кошелёк, чтобы вступить в гильдию</p>;
 
   if (isConnected) {
     if (!chain) {
       content = <p>Выбери Sepolia или Hardhat, чтобы открыть разделы</p>;
     } else if (questId !== null) {
+      // карточка открывается по id из адреса страницы
       content = (
         <QuestDetails
           key={`${chain.id}:${address}:${questId}`}
@@ -65,9 +79,18 @@ export default function App() {
           onBackToBoard={() => selectPage(pages[0])}
         />
       );
+    } else if (isCreatingQuest) {
+      // при смене кошелька или сети форма открывается заново
+      content = (
+        <CreateQuest
+          key={`${chain.id}:${address}`}
+          onBackToBoard={() => selectPage(pages[0])}
+        />
+      );
     } else if (activePage.label === "Судейство") {
-      // кнопка в пустом списке использует тот же переход, что и верхнее меню
       content = <JudgePanel onGoToBoard={() => selectPage(pages[0])} />;
+    } else if (activePage.label === "Профиль") {
+      content = <Profile onOpenInventory={() => selectPage(pages[2])} />;
     } else {
       const Page = activePage.Component;
       content = <Page />;
@@ -92,7 +115,7 @@ export default function App() {
               <button
                 key={page.label}
                 type="button"
-                aria-pressed={page === activePage}
+                aria-pressed={page === selectedPage}
                 onClick={() => selectPage(page)}
               >
                 {page.label}
@@ -111,8 +134,12 @@ export default function App() {
                 openChainModal,
                 openAccountModal,
               }) => {
-                if (!mounted || authenticationStatus === "loading") return null;
+                // данные кошелька выводятся после инициализации
+                if (!mounted || authenticationStatus === "loading") {
+                  return null;
+                }
 
+                // до подключения доступна кнопка входа через кошелек
                 if (
                   !account ||
                   !chain ||
@@ -129,6 +156,7 @@ export default function App() {
                   );
                 }
 
+                // при неподдерживаемой сети можно открыть выбор сети
                 if (chain.unsupported) {
                   return (
                     <button

@@ -7,6 +7,7 @@ import { getQuestsQueryKey, type QuestWithVotingDeadline } from "./useQuests";
 type SubmitProofInput = {
   questId: bigint;
   proofURI: string;
+  proofDescription?: string;
 };
 
 export function useSubmitProof() {
@@ -15,7 +16,11 @@ export function useSubmitProof() {
   const queryKey = getQuestsQueryKey(chainId, address);
 
   return useMutation({
-    mutationFn: async ({ questId, proofURI }: SubmitProofInput) => {
+    mutationFn: async ({
+      questId,
+      proofURI,
+      proofDescription,
+    }: SubmitProofInput) => {
       if (!address) {
         throw new Error("Подключи кошелёк.");
       }
@@ -58,6 +63,8 @@ export function useSubmitProof() {
             ? {
                 ...item,
                 proofSubmittedAt: now,
+                // описание сохраняется вместе со ссылкой в тестовом кеше
+                proofDescription: proofDescription?.trim() || undefined,
                 quest: {
                   ...item.quest,
                   proofURI: proofLink,

@@ -7,12 +7,14 @@ import "../styles/vote-dialog.css";
 // панель передает квест, текущее время и признак уже поданного голоса
 type VoteDialogProps = {
   entry: QuestWithVotingDeadline;
+  // сумма награды передается из панели уже в единицах GOLD
+  judgeRewardGold: string;
   now: bigint;
   hasVoted: boolean;
   onClose: () => void;
 };
 
-// эти значения передаются в CSS через data-state
+// состояние окна передается в CSS через атрибут data-state
 type VotePhase = "wallet" | "pending" | "accepted" | "rejected";
 
 // подпись и цвет плашки зависят от текущего статуса квеста
@@ -21,10 +23,12 @@ const voteStatusBadges = {
   [questStatuses.ProofSubmitted]: { label: "Голосование", tone: "voting" },
   [questStatuses.Completed]: { label: "Выполнен", tone: "completed" },
   [questStatuses.Failed]: { label: "Провален", tone: "failed" },
+  [questStatuses.Expired]: { label: "Ничья", tone: "draw" },
 } as const;
 
 export default function VoteDialog({
   entry,
+  judgeRewardGold,
   now,
   hasVoted,
   onClose,
@@ -81,16 +85,16 @@ export default function VoteDialog({
   const canChooseVote =
     canVote && (phase === undefined || phase === "rejected");
 
-  // количество квадратов равно числу назначенных судей
+  // число поданных голосов складывается из голосов за и против
   const judgeCount = quest.judges.length;
   const votesFor = Number(quest.votesFor);
   const votesAgainst = Number(quest.votesAgainst);
   const totalVotes = votesFor + votesAgainst;
 
-  // для большинства нужно больше половины голосов
+  // для большинства нужно больше половины голосов назначенных судей
   const majorityVotes = Math.floor(judgeCount / 2) + 1;
 
-  // большинство определяется по фактическому числу голосов
+  // пока ни одна сторона не набрала нужное число голосов, большинства нет
   let majorityVote: "за" | "против" | null = null;
 
   if (votesFor >= majorityVotes) {
@@ -98,6 +102,17 @@ export default function VoteDialog({
   } else if (votesAgainst >= majorityVotes) {
     majorityVote = "против";
   }
+
+  // награда показывается только после завершения квеста
+  const isQuestClosed =
+    quest.status === questStatuses.Completed ||
+    quest.status === questStatuses.Failed;
+
+  // сторона принятого голоса сравнивается с итоговым большинством
+  const matchedMajority =
+    isQuestClosed &&
+    selectedVote !== null &&
+    majorityVote === (selectedVote ? "за" : "против");
 
   // срок переводится из секунд в миллисекунды для Date
   const votingEndsAt = new Date(Number(votingDeadline) * 1000);
@@ -203,6 +218,7 @@ export default function VoteDialog({
           title={`За: ${votesFor}, против: ${votesAgainst}`}
         >
           {quest.judges.map((judge, index) => {
+            // каждому судье соответствует один квадрат
             // сначала идут голоса за, затем против, остальные места пустые
             let tone = "empty";
 
@@ -271,7 +287,10 @@ export default function VoteDialog({
       </div>
 
       {phase === undefined && (
-        <p className="vote-dialog__warning">Голос нельзя изменить.</p>
+        <p className="vote-dialog__warning">
+          Голос нельзя изменить. Совпадёшь с большинством — получишь{" "}
+          {judgeRewardGold} GOLD из казны гильдии.
+        </p>
       )}
 
       {phase === "wallet" && (
@@ -279,9 +298,10 @@ export default function VoteDialog({
           <p className="vote-dialog__status-title" role="status">
             Подтверди в кошельке
           </p>
+
           <p className="vote-dialog__status-text">
-            Выбран голос «{selectedVote ? "за" : "против"}». Подтверди или
-            отклони тестовую отправку.
+            Нажми «Подтвердить», чтобы отправить голос «
+            {selectedVote ? "За" : "Против"}».
           </p>
 
           <div className="vote-dialog__status-actions">
@@ -317,7 +337,7 @@ export default function VoteDialog({
           </div>
 
           <p className="vote-dialog__status-text">
-            Ждём подтверждения тестового голоса.
+            Ждём подтверждения отправки голоса.
           </p>
         </div>
       )}
@@ -340,9 +360,28 @@ export default function VoteDialog({
             </p>
 
             <p className="vote-dialog__status-text">
-              {quest.status === questStatuses.Completed && "Квест засчитан."}
-              {quest.status === questStatuses.Failed && "Квест провален."}
-              {isVoting && "Голосование по квесту продолжается."}
+              Теперь {totalVotes} из {judgeCount}
+              {isQuestClosed && majorityVote ? (
+                <>
+                  {" · "}большинство проголосовало «{majorityVote}» (
+                  {majorityVote === "за" ? votesFor : votesAgainst}).
+                </>
+              ) : (
+                "."
+              )}
+              {quest.status === questStatuses.Completed && " Квест засчитан."}
+              {quest.status === questStatuses.Failed && " Квест провален."}
+              {isVoting && " Голосование по квесту продолжается."}
+              {matchedMajority && (
+                <>
+                  {" "}
+                  Ты совпал(а) с большинством:{" "}
+                  <strong className="vote-dialog__reward">
+                    +{judgeRewardGold} GOLD
+                  </strong>
+                  .
+                </>
+              )}
             </p>
           </div>
 
@@ -363,10 +402,9 @@ export default function VoteDialog({
 
           <p className="vote-dialog__status-text">
             {isRejected
-              ? "Подтверждение отклонено."
+              ? "Ты отклонил(а) отправку голоса. Ничего не списано."
               : "Во время отправки произошла ошибка."}
-            {canChooseVote &&
-              " Выбери вариант голоса, чтобы попробовать снова."}
+            {canChooseVote && " Можно проголосовать ещё раз."}
           </p>
         </div>
       )}

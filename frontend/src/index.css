@@ -1,5 +1,6 @@
 @import "./styles/theme.css";
 
+/* базовые стили страницы */
 :root {
   font-family: var(--sans);
   font-size: 16px;
@@ -17,15 +18,17 @@ body {
   margin: 0;
 }
 
+/* общий контейнер приложения */
 #root {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   width: 100%;
   min-height: 100svh;
-  text-align: center;
+  text-align: left;
 }
 
+/* заголовки и абзацы */
 h1,
 h2 {
   margin: 0 0 var(--space-8);
@@ -41,14 +44,16 @@ h1 {
 
 h2 {
   font-family: var(--heading);
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
+  line-height: 28px;
 }
 
 p {
   margin: 0;
 }
 
+/* шрифты кнопок и полей */
 button,
 input,
 textarea,
@@ -60,6 +65,48 @@ button {
   font-family: var(--heading);
 }
 
+/* базовая рамка кнопки */
+:where(button) {
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+}
+
+/* базовые размеры и цвета полей */
+:where(
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="range"],
+    [type="hidden"]
+  ),
+  textarea,
+  select
+) {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+}
+
+/* рамка и внешняя обводка поля в фокусе */
+:where(input, textarea, select):focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--color-neon-cyan) 15%, transparent);
+}
+
+/* подсказка внутри пустого поля */
+:where(input, textarea)::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+
+/* оформление кода в тексте */
 code {
   padding: var(--space-4) var(--space-8);
   border-radius: var(--radius-small);
@@ -69,6 +116,7 @@ code {
   font-size: 0.875em;
 }
 
+/* размер заголовка на узком экране */
 @media (max-width: 760px) {
   h1 {
     font-size: var(--pixel-size-medium);

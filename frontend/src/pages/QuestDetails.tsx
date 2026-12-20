@@ -4,8 +4,9 @@ import { useAccount } from "wagmi";
 import QuestProgressResult from "../components/QuestProgressResult";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
 import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
-import { useQuest } from "../hooks/useQuests";
+import { useQuest, useQuestRewardAmounts } from "../hooks/useQuests";
 import { useSubmitProof } from "../hooks/useSubmitProof";
+import { useQuestRewardPreview } from "../hooks/useStats";
 import { questCategoryLabels, questStatuses } from "../types/quest";
 import "../styles/quest-details.css";
 
@@ -20,18 +21,64 @@ const statusBadges = {
   [questStatuses.ProofSubmitted]: { label: "Голосование", tone: "voting" },
   [questStatuses.Completed]: { label: "Выполнен", tone: "completed" },
   [questStatuses.Failed]: { label: "Провален", tone: "failed" },
+  [questStatuses.Expired]: { label: "Ничья", tone: "draw" },
 } as const;
 
 const webProofPrefix = /^https?:\/\//i;
+
+// превью показывается для прямых ссылок http и https на изображения
+function getProofImageURL(proofURI: string) {
+  if (!webProofPrefix.test(proofURI)) return null;
+
+  try {
+    const url = new URL(proofURI);
+
+    // расширение берется из пути без параметров ссылки
+    return /\.(?:png|jpe?g|webp|gif|avif)$/i.test(url.pathname)
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const judgeVoteLabels = {
   for: "За",
   against: "Против",
   waiting: "Ждём",
+  missed: "Не голосовал",
 } as const;
 
 function getCurrentTime() {
   return BigInt(Math.floor(Date.now() / 1000));
+}
+
+// остаток до дедлайна переводится из секунд в часы, минуты и секунды
+function formatDeadlineCountdown(secondsLeft: bigint) {
+  // часы считаются целиком, поэтому после суток отсчет может показать 24:00:00
+  const hours = secondsLeft / 3_600n;
+  const minutes = (secondsLeft % 3_600n) / 60n;
+  const seconds = secondsLeft % 60n;
+
+  // каждая часть дополняется нулем, если в ней одна цифра
+  return [hours, minutes, seconds]
+    .map((part) => part.toString().padStart(2, "0"))
+    .join(":");
+}
+
+// остаток до конца голосования отображается в днях, часах, минутах и секундах
+function formatVotingCountdown(secondsLeft: bigint) {
+  const days = secondsLeft / 86_400n;
+  const hours = (secondsLeft % 86_400n) / 3_600n;
+  const minutes = (secondsLeft % 3_600n) / 60n;
+  const seconds = secondsLeft % 60n;
+
+  // время выводится в формате ЧЧ:ММ:СС с ведущими нулями
+  const clock = [hours, minutes, seconds]
+    .map((part) => part.toString().padStart(2, "0"))
+    .join(":");
+
+  return days > 0n ? `${days} Д ${clock}` : clock;
 }
 
 function formatTimelineDate(timestamp: bigint) {
@@ -55,6 +102,9 @@ export default function QuestDetails({
 }: QuestDetailsProps) {
   const { address } = useAccount();
   const { data: entry, isPending, isError } = useQuest(questId);
+  const { successReturn, judgeReward } = useQuestRewardAmounts(
+    entry?.quest.stake,
+  );
   const { data: progressResult } = useQuestProgressResult(questId);
 
   const {
@@ -74,9 +124,28 @@ export default function QuestDetails({
 
   const [now, setNow] = useState(getCurrentTime);
   const [proofDraft, setProofDraft] = useState("");
+
+  // при ошибке загрузки запоминается адрес картинки для показа заглушки
+  const [failedProofImage, setFailedProofImage] = useState<string | null>(null);
+
+  // описание хранится отдельно от ссылки на доказательство
+  const [proofDescriptionDraft, setProofDescriptionDraft] = useState("");
   const [proofToConfirm, setProofToConfirm] = useState<string | null>(null);
   const [validationError, setValidationError] = useState("");
   const [copyStatus, setCopyStatus] = useState<"copied" | "error" | null>(null);
+
+  // прогноз берется для автора до дедлайна пруфа или до конца голосования
+  const previewPlayer =
+    entry &&
+    ((entry.quest.status === questStatuses.Active &&
+      now < entry.quest.deadline) ||
+      (entry.quest.status === questStatuses.ProofSubmitted &&
+        now < entry.votingDeadline))
+      ? entry.quest.player
+      : undefined;
+
+  const rewardPreview = useQuestRewardPreview(previewPlayer);
+  const rewards = rewardPreview.data;
 
   // время обновляется каждую секунду для проверки дедлайнов
   useEffect(() => {
@@ -132,6 +201,12 @@ export default function QuestDetails({
   // сумма ставки форматируется один раз для плашки и карточки судей
   const stakeLabel = `${formatUnits(quest.stake, 18)} GOLD`;
 
+  // пока правила выплат загружаются, вместо суммы показывается прочерк
+  const successReturnLabel =
+    successReturn === undefined
+      ? "—"
+      : `${formatUnits(successReturn, 18)} GOLD`;
+
   // большинство считается от числа назначенных судей
   const judgesCount = quest.judges.length;
   const majority = Math.floor(judgesCount / 2) + 1;
@@ -143,6 +218,12 @@ export default function QuestDetails({
 
   // кликабельными становятся только ссылки http и https
   const hasWebProof = webProofPrefix.test(quest.proofURI);
+
+  const proofImageURL = getProofImageURL(quest.proofURI);
+
+  // ошибка одной картинки не мешает показать пруф с другим адресом
+  const visibleProofImage =
+    proofImageURL !== failedProofImage ? proofImageURL : null;
 
   // в подписи скрывается протокол, в href сохраняется полный адрес
   const proofLinkLabel =
@@ -156,16 +237,79 @@ export default function QuestDetails({
 
   const isAuthor = Boolean(address && isAddressEqual(quest.player, address));
   const isActive = quest.status === questStatuses.Active;
+
+  const isCompleted = quest.status === questStatuses.Completed;
+
+  const isFailed = quest.status === questStatuses.Failed;
+  const isFailedWithoutProof = isFailed && !quest.proofURI;
+
+  // голосование считается закрытым, если пруф был отправлен и квест получил итоговый статус
+  const hasClosedVoting = Boolean(quest.proofURI) && (isCompleted || isFailed);
+
+  // итог проверяется по количеству голосов и порогу для назначенных судей
+  const hasWinningMajority = isCompleted && quest.votesFor >= BigInt(majority);
+
+  // для провала по голосам проверяется тот же порог большинства, что и для успеха
+  const hasLosingMajority = isFailed && quest.votesAgainst >= BigInt(majority);
+
   const proofDeadlinePassed = now >= quest.deadline;
+
+  // этап подачи пруфа идет, пока квест активен и дедлайн еще не наступил
+  const isProofPeriodOpen = isActive && !proofDeadlinePassed;
+
+  // просрочка без пруфа начинается в момент окончания срока подачи
+  const isProofExpired = isActive && proofDeadlinePassed && !quest.proofURI;
+
+  // карточка пруфа скрывается при просрочке без доказательства и после закрытия такого квеста
+  const hideProofPanel = isProofExpired || isFailedWithoutProof;
+
+  // завершение доступно любому подключенному кошельку, если выполнены условия
+  const canFinalize = canFinalizeQuest(entry, now);
+
+  // голосование просрочено, если квест еще открыт и его можно завершить без большинства
+  const isVotingExpired =
+    quest.status === questStatuses.ProofSubmitted && canFinalize;
+
+  // ничья уже записана в статусе квеста
+  const isDraw = quest.status === questStatuses.Expired;
+
+  // при ничьей опыт и здоровье игрока не меняются, поэтому изменение для обоих показателей равно нулю
+  const drawStatChange = 0n;
+
+  // срок голосования истек, и судьи не набрали большинство
+  const votingEndedWithoutMajority = isVotingExpired || isDraw;
+
+  // при закрытии голосования без большинства награда равна нулю, в остальных случаях используется расчет по контракту
+  const displayedJudgeReward = votingEndedWithoutMajority ? 0n : judgeReward;
+  const judgeRewardLabel =
+    displayedJudgeReward === undefined
+      ? "—"
+      : `${formatUnits(displayedJudgeReward, 18)} GOLD`;
+
+  // оба просроченных состояния используют один блок с кнопкой завершения
+  const showExpiredNotice = isProofExpired || isVotingExpired;
+
+  // для закрытого квеста показывается итог голосования или причина его отсутствия
+  let voteCountHint = `нужно ${majority}`;
+
+  if (hasWinningMajority) {
+    voteCountHint = "большинство проголосовали «За»";
+  } else if (hasLosingMajority) {
+    voteCountHint = "большинство проголосовали «Против»";
+  } else if (isProofExpired || isFailedWithoutProof) {
+    voteCountHint = "пруф не отправлен";
+  } else if (votingEndedWithoutMajority) {
+    voteCountHint = "большинства нет";
+  } else if (isProofPeriodOpen) {
+    voteCountHint = "голосование после пруфа";
+  }
+
   const isVotingOpen =
     quest.status === questStatuses.ProofSubmitted && now < votingDeadline;
 
   // форма доступна только автору активного квеста до дедлайна
-  const canSubmitProof = isAuthor && isActive && !proofDeadlinePassed;
+  const canSubmitProof = isAuthor && isProofPeriodOpen;
   const isAwaitingConfirmation = proofToConfirm !== null;
-
-  // завершение доступно любому подключенному кошельку, если выполнены условия
-  const canFinalize = canFinalizeQuest(entry, now);
 
   async function handleCopyQuestLink() {
     // в ссылке сохраняется адрес текущего сайта и номер квеста
@@ -215,7 +359,11 @@ export default function QuestDetails({
       return;
     }
 
-    submitProof({ questId, proofURI: proofToConfirm });
+    submitProof({
+      questId,
+      proofURI: proofToConfirm,
+      proofDescription: proofDescriptionDraft,
+    });
   }
 
   function handleProofCancel() {
@@ -223,6 +371,27 @@ export default function QuestDetails({
     setProofToConfirm(null);
     setValidationError("Запрос отклонён в кошельке.");
   }
+
+  // действие завершения используется в просроченных состояниях
+  // доступность определяется сроком и статусом квеста
+  const finalizeControls =
+    canFinalize || isFinalizing || questFinalized || finalizeError ? (
+      <div className="quest-details__finalize">
+        {canFinalize && (
+          <button
+            type="button"
+            disabled={isFinalizing}
+            onClick={() => finalizeQuest(questId)}
+          >
+            Завершить квест
+          </button>
+        )}
+
+        {isFinalizing && <p role="status">Завершаем квест…</p>}
+        {questFinalized && <p role="status">Квест завершён.</p>}
+        {finalizeError && <p role="alert">{finalizeError.message}</p>}
+      </div>
+    ) : null;
 
   return (
     <section className="quest-details" aria-labelledby="quest-details-title">
@@ -244,13 +413,144 @@ export default function QuestDetails({
 
           <div className="quest-details__title-line">
             <h1 id="quest-details-title">{quest.description}</h1>
-            <span className="quest-details__stake">{stakeLabel}</span>
+            <span
+              className="quest-details__stake"
+              data-tone={isDraw ? "draw" : undefined}
+            >
+              {stakeLabel}
+            </span>
           </div>
         </header>
 
-        <div className="quest-details__layout">
-          <section className="quest-details__proof">
-            <h3>Пруф</h3>
+        {isProofPeriodOpen && (
+          <p className="quest-details__deadline-countdown" role="timer">
+            ДЕДЛАЙН ЧЕРЕЗ {formatDeadlineCountdown(quest.deadline - now)}
+          </p>
+        )}
+
+        {isVotingOpen && (
+          <p className="quest-details__voting-countdown" role="timer">
+            ГОЛОСОВАНИЕ ЕЩЁ {formatVotingCountdown(votingDeadline - now)}
+          </p>
+        )}
+
+        {showExpiredNotice && (
+          <div className="quest-details__expired">
+            <p className="quest-details__deadline-countdown">
+              {isVotingExpired
+                ? "ГОЛОСОВАНИЕ ЗАКОНЧИЛОСЬ БЕЗ БОЛЬШИНСТВА"
+                : "ДЕДЛАЙН ПРОШЁЛ · ПРУФА НЕТ"}
+            </p>
+
+            <p className="quest-details__expired-text">
+              {isVotingExpired ? (
+                <>
+                  Судьи не набрали {majority} одинаковых голоса. Квест закроется
+                  ничьей: ставка вернётся игроку, его XP и HP не изменятся.
+                  Судьи, которые не проголосовали, потеряют XP.
+                </>
+              ) : (
+                "Квест можно закрыть: он станет «Провален», ставка уйдёт в казну. Закрыть может любой."
+              )}
+            </p>
+
+            {finalizeControls}
+          </div>
+        )}
+
+        {isDraw && (
+          <section
+            className="quest-details__draw-summary"
+            aria-labelledby="quest-draw-title"
+          >
+            <h2 id="quest-draw-title">Ничья · судьи не успели</h2>
+
+            <p>
+              Судьи не набрали большинства до{" "}
+              {formatTimelineDate(votingDeadline)}.{" "}
+              <strong>
+                Ставка {stakeLabel} вернулась {isAuthor ? "тебе" : "игроку"}
+              </strong>
+              , XP и HP не изменились, предмет не выпадает.
+            </p>
+
+            {/* при ничьей возвращается вся ставка, а опыт и здоровье игрока не меняются */}
+            <dl className="quest-details__draw-stats">
+              <div>
+                <dt>Вернулось</dt>
+                <dd data-tone="gold">+{stakeLabel}</dd>
+              </div>
+
+              <div>
+                <dt>XP</dt>
+                <dd>±{drawStatChange.toString()}</dd>
+              </div>
+
+              <div>
+                <dt>HP</dt>
+                <dd>±{drawStatChange.toString()}</dd>
+              </div>
+            </dl>
+          </section>
+        )}
+
+        {(isCompleted || isFailed) && (
+          <section
+            className="quest-details__outcome-summary"
+            data-outcome={isFailed ? "failure" : "success"}
+            aria-label={
+              isFailed ? "Итог проваленного квеста" : "Итог выполненного квеста"
+            }
+          >
+            <h2>{isFailed ? "Квест провален" : "Квест выполнен!"}</h2>
+
+            <div className="quest-details__outcome-row">
+              <dl>
+                <div>
+                  <dt>{isFailed ? "В казну гильдии" : "Вернулось"}</dt>
+                  {/* при провале списывается ставка из записи квеста, а при успехе возвращается ставка с бонусом */}
+                  <dd data-tone={isFailed ? "danger" : "gold"}>
+                    {isFailed
+                      ? `−${stakeLabel}`
+                      : successReturn === undefined
+                        ? "—"
+                        : `+${successReturnLabel}`}
+                  </dd>
+                </div>
+
+                {/* тестовые записи не содержат фактических изменений опыта и здоровья после закрытия */}
+                <div>
+                  <dt>Опыт</dt>
+                  <dd data-tone={isFailed ? "danger" : "xp"}>—</dd>
+                </div>
+
+                <div>
+                  <dt>Здоровье</dt>
+                  <dd data-tone={isFailed ? "danger" : "hp"}>—</dd>
+                </div>
+              </dl>
+
+              {isFailed && (
+                <a className="quest-details__new-quest" href="#quest/new">
+                  Новый квест
+                </a>
+              )}
+            </div>
+          </section>
+        )}
+
+        <div
+          className="quest-details__layout"
+          data-layout={hideProofPanel ? "expired" : undefined}
+        >
+          <section className="quest-details__proof" hidden={hideProofPanel}>
+            <h3>{canSubmitProof ? "Отправить пруф" : "Пруф"}</h3>
+
+            {quest.proofURI && entry.proofDescription && (
+              <p className="quest-details__proof-description">
+                {entry.proofDescription}
+              </p>
+            )}
 
             {quest.proofURI ? (
               <p>
@@ -263,45 +563,86 @@ export default function QuestDetails({
                 )}
               </p>
             ) : (
-              <p>Доказательство ещё не отправлено.</p>
+              !canSubmitProof && <p>Доказательство ещё не отправлено.</p>
             )}
 
-            {proofSubmittedDate && (
+            {(hasClosedVoting || isVotingOpen || votingEndedWithoutMajority) &&
+              quest.proofURI && (
+                <div
+                  className="quest-details__proof-preview"
+                  data-kind={visibleProofImage ? "image" : undefined}
+                >
+                  {visibleProofImage ? (
+                    <img
+                      src={visibleProofImage}
+                      alt="Изображение пруфа квеста"
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedProofImage(visibleProofImage)}
+                    />
+                  ) : (
+                    "Скриншот / картинка пруфа"
+                  )}
+                </div>
+              )}
+
+            {proofSubmittedDate && proofSubmittedAt !== undefined && (
               <p className="quest-details__proof-submitted-at">
                 Отправлен{" "}
                 <time dateTime={proofSubmittedDate.toISOString()}>
-                  {proofSubmittedDate.toLocaleString("ru-RU", {
-                    day: "2-digit",
-                    month: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {formatTimelineDate(proofSubmittedAt)}
                 </time>
               </p>
             )}
 
             {canSubmitProof && (
-              <form onSubmit={handleProofSubmit}>
-                {/* поле недоступно во время подтверждения и отправки */}
-                <fieldset
+              <form
+                className="quest-details__proof-form"
+                onSubmit={handleProofSubmit}
+              >
+                <label className="quest-details__proof-field">
+                  <span>Что сделано</span>
+                  <textarea
+                    className="quest-details__proof-control"
+                    name="proofDescription"
+                    value={proofDescriptionDraft}
+                    onChange={(event) =>
+                      setProofDescriptionDraft(event.target.value)
+                    }
+                    placeholder="Опиши коротко, что получилось за срок квеста..."
+                    disabled={isAwaitingConfirmation || isSubmittingProof}
+                  />
+                </label>
+
+                <div className="quest-details__proof-field">
+                  <label htmlFor="quest-proof-uri">Ссылка на пруф</label>
+                  <input
+                    className="quest-details__proof-control"
+                    id="quest-proof-uri"
+                    name="proofURI"
+                    inputMode="url"
+                    value={proofDraft}
+                    onChange={(event) => setProofDraft(event.target.value)}
+                    placeholder="https://..."
+                    aria-describedby="quest-proof-hint"
+                    disabled={isAwaitingConfirmation || isSubmittingProof}
+                  />
+                  <p
+                    className="quest-details__proof-hint"
+                    id="quest-proof-hint"
+                  >
+                    Фото, репозиторий, трекер. Отправить можно один раз и только
+                    до дедлайна
+                  </p>
+                </div>
+
+                <button
+                  className="quest-details__proof-submit"
+                  type="submit"
                   disabled={isAwaitingConfirmation || isSubmittingProof}
                 >
-                  <legend>Отправка доказательства</legend>
-
-                  <label>
-                    Ссылка на доказательство
-                    <br />
-                    <input
-                      name="proofURI"
-                      inputMode="url"
-                      value={proofDraft}
-                      onChange={(event) => setProofDraft(event.target.value)}
-                      placeholder="https://example.com/proof"
-                    />
-                  </label>
-
-                  <button type="submit">Отправить пруф</button>
-                </fieldset>
+                  Отправить пруф
+                </button>
               </form>
             )}
 
@@ -351,20 +692,30 @@ export default function QuestDetails({
               </div>
 
               <p className="quest-details__vote-count">
-                {votesCast.toString()} из {judgesCount} · нужно {majority}
+                {votesCast.toString()} из {judgesCount} · {voteCountHint}
               </p>
             </div>
 
             {/* в списке адреса сокращаются, полный адрес доступен при наведении */}
             <ul role="list">
               {quest.judges.map((judge) => {
-                const vote = judgeVotes?.[judge] ?? "waiting";
-                const voteLabel = judgeVoteLabels[vote];
+                // после окончания голосования пустой голос отмечается как пропущенный
+                const vote =
+                  judgeVotes?.[judge] ??
+                  (votingEndedWithoutMajority ? "missed" : "waiting");
+                // после закрытия голосования судья без голоса больше не ожидает решения
+                const voteLabel =
+                  hasClosedVoting && vote === "waiting"
+                    ? "Не голосовал"
+                    : isDraw && vote === "missed"
+                      ? "Пропустил"
+                      : judgeVoteLabels[vote];
 
                 return (
                   <li
                     key={judge}
                     title={judge}
+                    data-vote={showJudgeVotes ? vote : undefined}
                     aria-label={
                       showJudgeVotes ? `${judge}, ${voteLabel}` : judge
                     }
@@ -374,11 +725,20 @@ export default function QuestDetails({
                     </span>
 
                     {showJudgeVotes && (
-                      <span
-                        className="quest-details__judge-vote"
-                        data-vote={vote}
-                      >
-                        {voteLabel}
+                      <span className="quest-details__judge-vote-group">
+                        {/* при ничьей знак штрафа выводится рядом с плашкой пропущенного голоса */}
+                        {isDraw && vote === "missed" && (
+                          <span className="quest-details__judge-penalty">
+                            −XP
+                          </span>
+                        )}
+
+                        <span
+                          className="quest-details__judge-vote"
+                          data-vote={vote}
+                        >
+                          {voteLabel}
+                        </span>
                       </span>
                     )}
                   </li>
@@ -391,7 +751,96 @@ export default function QuestDetails({
                 <dt>Ставка</dt>
                 <dd>{stakeLabel}</dd>
               </div>
+
+              {/* награда рассчитывается по правилам контракта для одного судьи, а подпись зависит от стороны большинства */}
+              {(hasWinningMajority || hasLosingMajority) && (
+                <div>
+                  <dt>
+                    {hasWinningMajority ? "Судьям «За»" : "Судьям «Против»"}
+                  </dt>
+                  <dd>
+                    {judgeReward === undefined ? "—" : `по ${judgeRewardLabel}`}
+                  </dd>
+                </div>
+              )}
+
+              {(isProofPeriodOpen || isVotingOpen) && (
+                <div>
+                  <dt>Успех: вернётся</dt>
+                  <dd data-tone="success">{successReturnLabel}</dd>
+                </div>
+              )}
+
+              {(isProofPeriodOpen || isVotingOpen || isProofExpired) && (
+                <div>
+                  <dt>Провал: в казну</dt>
+                  <dd data-tone="danger">−{stakeLabel}</dd>
+                </div>
+              )}
+
+              {votingEndedWithoutMajority && (
+                <div>
+                  <dt>{isDraw ? "Возвращено игроку" : "Вернётся игроку"}</dt>
+                  <dd data-tone="gold">{stakeLabel}</dd>
+                </div>
+              )}
+
+              {(isVotingOpen || votingEndedWithoutMajority) && (
+                <div>
+                  <dt>
+                    {votingEndedWithoutMajority
+                      ? "Награда судьям"
+                      : "Награда судье"}
+                  </dt>
+                  <dd>{judgeRewardLabel}</dd>
+                </div>
+              )}
+              {votingEndedWithoutMajority &&
+                votesCast < BigInt(judgesCount) && (
+                  <div>
+                    <dt>{isDraw ? "Штраф молчавшему" : "Молчавшему судье"}</dt>
+                    <dd data-tone="danger">−XP</dd>
+                  </div>
+                )}
             </dl>
+
+            {(isProofPeriodOpen || isVotingOpen) && (
+              <section
+                className="quest-details__reward-preview"
+                aria-labelledby="quest-reward-preview-title"
+              >
+                <h4 id="quest-reward-preview-title">Опыт и здоровье</h4>
+
+                {rewards ? (
+                  <dl>
+                    <div>
+                      <dt>Если успех</dt>
+                      <dd data-tone="success">
+                        +{rewards.rewardXP.toString()} XP ·{" "}
+                        {rewards.rewardHP > 0n ? "+" : ""}
+                        {rewards.rewardHP.toString()} HP
+                      </dd>
+                    </div>
+
+                    <div>
+                      <dt>Если провал</dt>
+                      <dd data-tone="danger">
+                        {rewards.penaltyXP > 0n ? "−" : ""}
+                        {rewards.penaltyXP.toString()} XP ·{" "}
+                        {rewards.penaltyHP > 0n ? "−" : ""}
+                        {rewards.penaltyHP.toString()} HP
+                      </dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p role="status">
+                    {rewardPreview.isLoading
+                      ? "Загружаем прогноз…"
+                      : "Прогноз пока недоступен."}
+                  </p>
+                )}
+              </section>
+            )}
 
             {isVotingOpen && (
               <div className="quest-details__share">
@@ -429,37 +878,31 @@ export default function QuestDetails({
                 </li>
               )}
 
-              <li>
+              <li aria-current={isProofPeriodOpen ? "step" : undefined}>
                 <span>Дедлайн</span>
                 <strong>{formatTimelineDate(quest.deadline)}</strong>
               </li>
 
-              <li>
+              <li
+                data-stage={
+                  // закрытое голосование отмечается как пройденное, а при провале без пруфа голосование не начиналось
+                  isDraw
+                    ? "draw"
+                    : hasClosedVoting || isVotingExpired
+                      ? "passed"
+                      : isProofPeriodOpen ||
+                          isProofExpired ||
+                          isFailedWithoutProof
+                        ? "upcoming"
+                        : undefined
+                }
+              >
                 <span>Голосование до</span>
                 <strong>{formatTimelineDate(votingDeadline)}</strong>
               </li>
             </ol>
 
-            {(canFinalize ||
-              isFinalizing ||
-              questFinalized ||
-              finalizeError) && (
-              <div className="quest-details__finalize">
-                {canFinalize && (
-                  <button
-                    type="button"
-                    disabled={isFinalizing}
-                    onClick={() => finalizeQuest(questId)}
-                  >
-                    Завершить квест
-                  </button>
-                )}
-
-                {isFinalizing && <p role="status">Ждём блок</p>}
-                {questFinalized && <p role="status">Квест завершён.</p>}
-                {finalizeError && <p role="alert">{finalizeError.message}</p>}
-              </div>
-            )}
+            {!showExpiredNotice && finalizeControls}
           </section>
         </div>
       </article>

@@ -1,8 +1,9 @@
+/* все состояния квеста используют одну ширину и одинаковые боковые поля */
 .quest-details {
   box-sizing: border-box;
-  max-width: 1400px;
+  width: min(1128px, calc(100% - 48px));
   margin-inline: auto;
-  padding: clamp(var(--space-16), 4vw, var(--space-40));
+  padding-block: clamp(var(--space-16), 4vw, var(--space-40));
   color: var(--color-ink-soft);
   text-align: left;
   overflow-wrap: anywhere;
@@ -112,7 +113,7 @@
   color: var(--color-bg);
   font-family: var(--heading);
   font-size: 22px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 28px;
   letter-spacing: 0;
   text-align: center;
@@ -137,13 +138,23 @@
   background: var(--color-gold);
 }
 
+/* у закрытой ничьей цвет плашки и ее тени берется из нейтрального варианта макета */
+.quest-details__stake[data-tone="draw"]::before {
+  background: var(--color-line);
+}
+
+.quest-details__stake[data-tone="draw"]::after {
+  background: #b8b4e8;
+}
+
 /* пруф и сроки занимают левую колонку, судьи - правую */
 .quest-details__layout {
   display: grid;
   grid-template-areas:
     "proof judges"
     "deadlines judges";
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  /* при ширине 1128px колонки занимают 720px и 384px с промежутком 24px */
+  grid-template-columns: minmax(0, 15fr) minmax(0, 8fr);
   grid-template-rows: min-content 1fr;
   align-items: start;
   gap: var(--space-24);
@@ -316,13 +327,16 @@
   color: var(--color-danger);
 }
 
-/* цветные отметки отражают общее число голосов */
+/* отметки занимают свою ширину, а длинная подпись переносится внутри соседней колонки */
 .quest-details__votes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: var(--space-6);
   margin-block-end: var(--space-16);
+
+  /* для длинной подписи используется часть правого отступа карточки */
+  margin-inline-end: calc(-1 * var(--space-8));
 }
 
 .quest-details__vote-marks {
@@ -379,7 +393,7 @@
   color: var(--color-ink);
   font-family: var(--mono);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 15px;
 }
 
@@ -402,7 +416,7 @@
 }
 
 .quest-details__judge-vote[data-vote="against"] {
-  border-width: 3px;
+  border-width: 2px;
   color: var(--color-danger);
 }
 
@@ -455,7 +469,7 @@
   background: var(--color-surface-raised);
   box-shadow: 4px 4px 0 var(--color-bg);
   color: var(--color-ink);
-  font: 400 16px / 20px var(--heading);
+  font: 600 16px / 20px var(--heading);
   letter-spacing: 0;
   text-align: center;
 }
@@ -662,4 +676,477 @@
   border: 2px solid var(--result-accent);
   color: var(--color-ink);
   font: 600 14px / 20px var(--heading);
+}
+
+/* отсчет выделяется цветом дедлайна и сохраняет ширину цифр при обновлении */
+.quest-details__deadline-countdown {
+  margin: 0 0 var(--space-24);
+  color: var(--color-danger);
+  font: 400 14px / 15px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* поля и кнопка располагаются в одной колонке внутри карточки пруфа */
+.quest-details__proof-form {
+  display: grid;
+  gap: var(--space-16);
+}
+
+/* подпись и поле занимают всю ширину карточки */
+.quest-details__proof-form .quest-details__proof-field {
+  display: grid;
+  gap: var(--space-8);
+  min-inline-size: 0;
+  color: var(--color-ink-muted);
+  font: 600 12px / 40px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* у обоих полей одинаковая рамка и внутренние отступы */
+.quest-details__proof .quest-details__proof-control {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 56px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 2px solid var(--color-line);
+  border-radius: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: 600 15px / 24px var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.quest-details__proof textarea.quest-details__proof-control {
+  min-block-size: 88px;
+  padding-block: 12px;
+  resize: vertical;
+}
+
+.quest-details__proof .quest-details__proof-control::placeholder {
+  color: var(--color-placeholder);
+}
+
+/* подсказка находится под ссылкой и переносится при узкой колонке */
+.quest-details__proof-hint {
+  display: grid;
+  align-content: center;
+  min-block-size: 40px;
+  margin: 0;
+  font: 600 12px / 18px var(--sans);
+  text-transform: none;
+}
+
+/* кнопка выравнивается по правому краю и получает пиксельную тень */
+.quest-details__proof .quest-details__proof-submit {
+  justify-self: end;
+  min-block-size: 48px;
+  margin: 0;
+  padding: 12px 24px;
+  border: 2px solid var(--color-neon-cyan);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 #000;
+  font: 600 16px / 20px var(--heading);
+}
+
+/* у текущего этапа розовый квадрат со свечением и розовая дата */
+.quest-details__timeline li[aria-current="step"]::before {
+  background: var(--color-neon-magenta);
+  box-shadow: 0 0 12px var(--color-neon-magenta);
+}
+
+.quest-details__timeline li[aria-current="step"] > strong {
+  color: var(--color-neon-magenta);
+}
+
+/* у будущего этапа виден только контур квадрата, дата приглушена */
+.quest-details__timeline li[data-stage="upcoming"]::before {
+  box-sizing: border-box;
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+  box-shadow: none;
+}
+
+.quest-details__timeline li[data-stage="upcoming"] > strong {
+  color: var(--color-placeholder);
+}
+
+/* строки расчета разделяются таким же отступом, как элементы карточки */
+.quest-details__totals {
+  display: grid;
+  gap: var(--space-16);
+}
+
+/* подписи сумм выводятся без разрядки */
+.quest-details__totals dt {
+  letter-spacing: 0;
+}
+
+/* возврат при успехе и потеря при провале выделяются разными цветами */
+.quest-details__totals dd[data-tone="success"] {
+  color: var(--color-acid);
+}
+
+.quest-details__totals dd[data-tone="danger"] {
+  color: var(--color-danger);
+}
+
+/* прогноз отделяется от сумм и размещается в темной карточке */
+.quest-details__reward-preview {
+  display: grid;
+  gap: var(--space-8);
+  margin-block-start: var(--space-16);
+  padding: var(--space-12);
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.quest-details__reward-preview h4 {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 600 11px / 16px var(--heading);
+  text-transform: uppercase;
+}
+
+.quest-details__reward-preview dl {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+}
+
+.quest-details__reward-preview dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+
+.quest-details__reward-preview dt,
+.quest-details__reward-preview p {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 600 13px / 16px var(--sans);
+}
+
+/* изменения XP и HP выравниваются справа и подсвечиваются по результату */
+.quest-details__reward-preview dd {
+  margin: 0;
+  font: 600 13px / 16px var(--mono);
+  text-align: right;
+}
+
+.quest-details__reward-preview dd[data-tone="success"] {
+  color: var(--color-acid);
+}
+
+.quest-details__reward-preview dd[data-tone="danger"] {
+  color: var(--color-danger);
+}
+
+/* сообщение и кнопка располагаются над карточками просроченного квеста */
+.quest-details__expired {
+  display: grid;
+  gap: var(--space-16);
+  margin-block-end: var(--space-24);
+}
+
+.quest-details__expired > p,
+.quest-details__expired .quest-details__finalize {
+  margin: 0;
+}
+
+.quest-details__expired-text {
+  color: var(--color-ink-muted);
+  font: 400 15px / 1.4 var(--sans);
+}
+
+/* кнопка завершения оформляется темным фоном и золотой рамкой */
+.quest-details__expired .quest-details__finalize button {
+  min-block-size: 48px;
+  padding: 12px 24px;
+  border: 2px solid var(--color-gold);
+  border-radius: 0;
+  background: var(--color-surface-raised);
+  box-shadow: 4px 4px 0 #000;
+  color: var(--color-gold);
+  font: 600 16px / 20px var(--heading);
+}
+
+/* после дедлайна блок сроков занимает место карточки пруфа */
+.quest-details__layout[data-layout="expired"] {
+  grid-template-areas: "deadlines judges";
+  grid-template-rows: auto;
+}
+
+@media (max-width: 760px) {
+  .quest-details__layout[data-layout="expired"] {
+    grid-template-areas:
+      "deadlines"
+      "judges";
+    grid-template-rows: repeat(2, auto);
+  }
+}
+
+/* отсчет голосования выделяется розовым между двумя тонкими линиями */
+.quest-details__voting-countdown {
+  margin: 0 0 var(--space-24);
+  padding-block: var(--space-8);
+  border-block: 2px solid var(--color-line);
+  color: var(--color-neon-magenta);
+  font: 400 14px / 15px var(--mono);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* описание выводится над ссылкой с сохранением переносов строк */
+.quest-details__proof-description {
+  margin: 0 0 var(--space-16);
+  color: var(--color-ink);
+  font: 400 15px / 22px var(--sans);
+  white-space: pre-wrap;
+}
+
+/* под ссылкой оставляется область для превью с текстурой из макета */
+.quest-details__proof-preview {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-block-size: 200px;
+  margin-block-start: var(--space-16);
+  padding: var(--space-16);
+  border: 2px solid var(--color-line);
+  background: var(--color-bg) url("/assets/bg/stripe-tile.png") repeat;
+  color: var(--color-placeholder);
+  font: 400 12px / 15px var(--mono);
+  text-align: center;
+}
+
+/* у изображения используется однотонный фон, у заглушки остается текстура */
+.quest-details__proof-preview[data-kind="image"] {
+  block-size: 200px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.quest-details__proof-preview img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: contain;
+}
+
+/* после завершения голосования последняя отметка тоже становится пройденной */
+.quest-details__timeline li[data-stage="passed"]::before {
+  background: var(--color-neon-cyan);
+  box-shadow: none;
+}
+
+.quest-details__timeline li[data-stage="passed"] > strong {
+  color: var(--color-ink);
+  font-weight: 400;
+}
+
+/* у судьи без голоса после дедлайна подсвечивается вся строка */
+.quest-details__judges li[data-vote="missed"] {
+  border-color: var(--color-danger);
+}
+
+/* пунктир обозначает пропущенный голос */
+.quest-details__judge-vote[data-vote="missed"] {
+  border-style: dashed;
+  color: var(--color-danger);
+}
+
+/* у ничьей нейтральная плашка, возврат ставки выделяется золотым */
+.quest-details__badge--draw {
+  color: var(--color-ink-muted);
+}
+
+.quest-details__totals dd[data-tone="gold"] {
+  color: var(--color-gold);
+}
+
+.quest-details__timeline li:last-child[data-stage="draw"]::before {
+  background: var(--color-ink-muted);
+  box-shadow: none;
+}
+
+.quest-details__timeline li:last-child[data-stage="draw"] > strong {
+  color: var(--color-ink);
+}
+
+.quest-details__outcome-summary {
+  margin-block-end: var(--space-24);
+  padding: var(--space-24);
+  border: 2px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.quest-details__outcome-summary dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-32);
+  margin: 0;
+  font: 600 20px / 28px var(--mono);
+  letter-spacing: 0;
+}
+
+.quest-details__outcome-summary dt {
+  color: var(--color-ink-muted);
+  text-transform: uppercase;
+}
+
+.quest-details__outcome-summary dd {
+  margin: var(--space-4) 0 0;
+}
+
+.quest-details__outcome-summary [data-tone="gold"] {
+  color: var(--color-gold);
+}
+
+.quest-details__outcome-summary [data-tone="xp"] {
+  color: var(--color-neon-cyan);
+}
+
+.quest-details__outcome-summary [data-tone="hp"] {
+  color: var(--color-acid);
+}
+
+/* заголовки обоих итогов занимают одинаковое место над строкой показателей */
+.quest-details__outcome-summary h2 {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  margin: 0 0 var(--space-16);
+  color: var(--color-acid);
+  font: 600 22px / 28px var(--heading);
+}
+
+.quest-details__outcome-summary[data-outcome="failure"] h2 {
+  color: var(--color-danger);
+}
+
+/* на широкой панели кнопка стоит справа, при нехватке места переносится под суммы */
+.quest-details__outcome-summary[data-outcome="failure"]
+  .quest-details__outcome-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.quest-details__outcome-summary [data-tone="danger"] {
+  color: var(--color-danger);
+  letter-spacing: 0.06em;
+}
+
+/* ссылка открывает отдельный экран создания и оформляется как кнопка */
+.quest-details__new-quest {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: var(--space-8) var(--space-24);
+  border: 2px solid var(--color-line);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-pixel);
+  color: var(--color-ink);
+  font: 600 16px / 20px var(--heading);
+  text-decoration: none;
+}
+
+.quest-details__new-quest:hover,
+.quest-details__new-quest:focus-visible {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-neon-cyan);
+}
+
+/* между заголовком, пояснением и карточками сохраняется отступ из макета */
+.quest-details__draw-summary {
+  display: grid;
+  gap: var(--space-24);
+  margin-block-end: var(--space-24);
+}
+
+.quest-details__draw-summary h2 {
+  margin: 0;
+  color: #b8b4e8;
+  font: 700 13px / 9px var(--mono);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.quest-details__draw-summary p {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 600 13px / 10px var(--sans);
+  letter-spacing: 0.02em;
+}
+
+.quest-details__draw-summary strong {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+/* на ширине 720px три карточки занимают по 232px с промежутками по 12px */
+.quest-details__draw-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: var(--space-12);
+  max-inline-size: 720px;
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 600 20px / 28px var(--mono);
+}
+
+.quest-details__draw-stats > div {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-12) 14px;
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.quest-details__draw-stats dt {
+  text-transform: uppercase;
+}
+
+.quest-details__draw-stats dd {
+  margin: 0;
+  letter-spacing: 0.06em;
+}
+
+.quest-details__draw-stats dd[data-tone="gold"] {
+  color: var(--color-gold);
+}
+
+/* в узком окне пояснение может занять несколько строк */
+@media (max-width: 760px) {
+  .quest-details__draw-summary p {
+    line-height: 18px;
+  }
+}
+
+/* штраф и отметка голоса выравниваются справа в строке судьи */
+.quest-details__judge-vote-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.quest-details__judge-penalty {
+  color: var(--color-danger);
+  font: 700 11px / 15px var(--mono);
+  letter-spacing: 0.06em;
 }
