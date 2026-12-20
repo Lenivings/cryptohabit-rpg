@@ -450,6 +450,14 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         _updateStats(player, false);
     }
 
+    ///@notice Применяет штраф за отсутствие голоса.
+    ///@dev Доступна только QuestManager.
+    function penalizeJudge(
+        address
+    ) external view override onlyRole(QUEST_MANAGER_ROLE) {
+        revert("Not implemented"); //ЗАГЛУШКА РЕАЛИЗАЦИИ
+    }
+ 
     ///@notice Возвращает текущие характеристики игрока.
     ///@param player Адрес игрока.
     ///@return xp Количество опыта.

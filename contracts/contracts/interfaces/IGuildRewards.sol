@@ -57,6 +57,12 @@ interface IGuildRewards {
         address player
     ) external;
 
+    ///@notice Уменьшает опыт судьи за отсутствие голоса.
+    ///@dev Вызывает только QuestManager. Списывает 25% от штрафа за провал.
+    function penalizeJudge(
+        address judge
+    ) external;
+
     //получение характеристик персонажа
 
     ///@notice Возвращает текущие характеристики игрока.

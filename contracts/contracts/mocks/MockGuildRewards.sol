@@ -7,6 +7,7 @@ import {IQuestManager} from "../interfaces/IQuestManager.sol";
 contract MockGuildRewards is IGuildRewards {
     uint256 public rewardPlayerCalls;
     uint256 public penalizePlayerCalls;
+    uint256 public penalizeJudgeCalls;
 
     address public lastRewardedPlayer;
     uint256 public lastRewardedQuestId;
@@ -15,6 +16,7 @@ contract MockGuildRewards is IGuildRewards {
     address public lastPenalizedPlayer;
 
     mapping(address => uint256) public playerLevels;
+    mapping(address => uint256) public judgePenalizeCalls;
 
     function setLevel(address player, uint256 level) external {
         playerLevels[player] = level;
@@ -36,6 +38,11 @@ contract MockGuildRewards is IGuildRewards {
         penalizePlayerCalls++;
 
         lastPenalizedPlayer = player;
+    }
+
+    function penalizeJudge(address judge) external override {
+        penalizeJudgeCalls++;
+        judgePenalizeCalls[judge]++;
     }
 
     function getStats(

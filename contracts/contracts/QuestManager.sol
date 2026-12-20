@@ -336,6 +336,7 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
 
         bool successful;
         bool payJudges;
+        bool expired = false;
 
         uint256 majority = quest.judges.length / 2 + 1;
 
@@ -362,13 +363,14 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
 
                 successful = false;
                 payJudges = false;
+                expired = true;
             }
         } else {
             revert WrongStatus(quest.status);
         }
 
         // CEI: сначала обновляем состояние и обязательства.
-        quest.status = successful ? Status.Completed : Status.Failed;
+        quest.status = expired ? Status.Expired : (successful ? Status.Completed : Status.Failed);
 
         activeStakes -= quest.stake;
 
@@ -388,13 +390,17 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
             );
         }
 
+        // При просроченном квесте возвращаем игроку ставку без бонуса.
+        if (expired) {
+            goldToken.safeTransfer(
+                quest.player,
+                quest.stake
+            );
+        }
+
         // Рассчитываем награду одного судьи.
         uint256 judgeReward =
             (quest.stake * JUDGE_REWARD_PERCENT) / 100;
-
-        if (judgeReward < MIN_JUDGE_REWARD) {
-            judgeReward = MIN_JUDGE_REWARD;
-        }
 
         // Выплачиваем только судьям, проголосовавшим за победившую сторону.
         if (payJudges) {
@@ -410,18 +416,42 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
             }
         }
 
-        // Обновляем характеристики игрока и выдаём награду.
-        if (successful) {
-            guildRewards.rewardPlayer(
-                quest.player,
-                questId,
-                quest.category
-            );
+        // Обновляем характеристики игрока и судей и выдаём награду / наказание.
+        if (expired) {
+            uint256 silentCount;
+            for (uint256 i = 0; i < quest.judges.length; ++i) {
+                if (!hasVoted[questId][quest.judges[i]]) {
+                    silentCount++;
+                }
+            }
+            address[] memory silentJudges = new address[](silentCount);
+
+            uint256 index;
+            for (uint256 i = 0; i < quest.judges.length; ++i) {
+                address judge = quest.judges[i];
+                if (!hasVoted[questId][judge]) {
+                    silentJudges[index++] = judge;
+                    guildRewards.penalizeJudge(judge);
+                }
+            }
+
+            emit QuestExpired(questId, quest.stake, silentJudges);
+
         } else {
-            guildRewards.penalizePlayer(quest.player);
+            if (successful) {
+                guildRewards.rewardPlayer(
+                    quest.player,
+                    questId,
+                    quest.category
+                );
+            } else {
+                guildRewards.penalizePlayer(quest.player);
+            } 
         }
 
-        emit QuestResolved(questId, quest.player, successful);
+        if (!expired) {
+            emit QuestResolved(questId, quest.player, successful);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -445,10 +475,6 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
     ) internal pure returns (uint256) {
         uint256 playerBonus = (stake * PLAYER_BONUS_PERCENT) / 100;
         uint256 rewardPerJudge = (stake * JUDGE_REWARD_PERCENT) / 100;
-
-        if (rewardPerJudge < MIN_JUDGE_REWARD) {
-            rewardPerJudge = MIN_JUDGE_REWARD;
-        }
 
         return playerBonus + rewardPerJudge * judgesCount;
     }

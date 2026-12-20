@@ -12,7 +12,8 @@ interface IQuestManager {
         Active,
         ProofSubmitted,
         Completed,
-        Failed
+        Failed,
+        Expired
     }
 
     /// @notice Сферы квеста.
@@ -74,6 +75,16 @@ interface IQuestManager {
         uint256 indexed questId,
         address indexed player,
         bool successful
+    );
+
+    /// @notice Квест завершён по истечении срока голосования без большинства.
+    /// @param questId Идентификатор квеста.
+    /// @param stake Возвращённая игроку ставка.
+    /// @param silentJudges Судьи, не проголосовавшие в срок.
+    event QuestExpired(
+        uint256 indexed questId,
+        uint256 stake,
+        address[] silentJudges
     );
 
     // -------------------------------------------------------------------------
@@ -146,7 +157,7 @@ interface IQuestManager {
     /// @notice Завершает квест после истечения дедлайна(ов).
     /// @dev Вызывается любым адресом.
     ///      Активный квест без доказательство приобретает статус "Failed" после истечения дедлайна.
-    ///      Квест с доказательством без выявленного большинства голосом приобретает статус "Failed" 
+    ///      Квест с доказательством без выявленного большинства голосом приобретает статус "Expired" 
     ///      после истечения срока голосования.
     /// @param questId Unique identifier of the quest.
     function finalizeQuest(uint256 questId) external;
