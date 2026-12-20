@@ -395,7 +395,7 @@ describe("QuestManager", function () {
             );
         });
 
-        it("Should reject insufficient treasury", async function () {
+        it("Should reject insufficient treasury (empty)", async function () {
             const {
                 player,
                 judges,
@@ -424,6 +424,53 @@ describe("QuestManager", function () {
                 "InsufficientTreasury"
             );
         });
+
+        it("Should reject insufficient treasury (cannot cover all quest rewards)", async function () {
+            const {
+                player,
+                judges,
+                gold,
+                questManager,
+                deadline,
+            } = await deployFixture();
+
+            const questStake = stake("100");
+            const insufficientTreasury = stake("49");
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                questStake
+            );
+
+            await fundTreasury(
+                gold,
+                questManager,
+                insufficientTreasury
+            );
+
+            // При ставке 100 GOLD и трех судьях требуется 50 GOLD:
+            // 20 GOLD - бонус игроку;
+            // 10 GOLD x 3 - награды судьям.
+            expect(await questManager.freeTreasury()).to.equal(
+                insufficientTreasury
+            );
+
+            await expect(
+                questManager.createQuest(
+                    "Study Solidity",
+                    questStake,
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "InsufficientTreasury"
+            );
+        });
+
     });
 
     // ---------------------------------------------------------------------
@@ -649,6 +696,22 @@ describe("QuestManager", function () {
             );
         });
 
+        it("Should reject proof submission for non-existent quest", async function () {
+            const { player, questManager } = await deployFixture();
+
+            const nonExistentQuestId = await questManager.nextQuestId();
+
+            await expect(
+                questManager.connect(player).submitProof(
+                    nonExistentQuestId,
+                    "ipfs://QmNonExistentQuest"
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "QuestNotFound"
+            );
+        });
+
         it("Should reject empty proof URI", async function () {
             const { player, questManager } = await createTestQuest();
 
@@ -660,14 +723,32 @@ describe("QuestManager", function () {
             );
         });
 
-        it("Should reject proof submission after deadline", async function () {
+        it("Should reject proof submission exactly at deadline", async function () {
             const { ethers, player, questManager, deadline } =
                 await createTestQuest();
 
             await ethers.provider.send("evm_setNextBlockTimestamp", [
                 deadline,
             ]);
-            await ethers.provider.send("evm_mine", []);
+
+            await expect(
+                questManager.connect(player).submitProof(
+                    1,
+                    "ipfs://QmExampleProof"
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "ProofDeadlinePassed"
+            );
+        });
+
+        it("Should reject proof submission one second after deadline", async function () {
+            const { ethers, player, questManager, deadline } =
+                await createTestQuest();
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                deadline + 1,
+            ]);
 
             await expect(
                 questManager.connect(player).submitProof(
@@ -697,6 +778,27 @@ describe("QuestManager", function () {
                 questManager,
                 "WrongStatus"
             ).withArgs(1);
+        });
+
+        it("Should reject proof submission after quest is closed", async function () {
+            const { ethers, player, questManager, deadline } =
+                await createTestQuest();
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                deadline,
+            ]);
+
+            await questManager.finalizeQuest(1);
+
+            await expect(
+                questManager.connect(player).submitProof(
+                    1,
+                    "ipfs://QmLateProof"
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "WrongStatus"
+            ).withArgs(3); // Failed
         });
     });
     
@@ -746,6 +848,22 @@ describe("QuestManager", function () {
             ).to.be.revertedWithCustomError(
                 questManager,
                 "NotJudge"
+            );
+        });
+
+        it("Should reject voting for non-existent quest", async function () {
+            const { player, questManager } = await deployFixture();
+
+            const nonExistentQuestId = await questManager.nextQuestId();
+
+            await expect(
+                questManager.connect(player).vote(
+                    nonExistentQuestId,
+                    true
+                )
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "QuestNotFound"
             );
         });
 
@@ -811,7 +929,7 @@ describe("QuestManager", function () {
             );
         });
 
-        it("Should reject vote after voting deadline", async function () {
+        it("Should reject vote exactly at voting deadline", async function () {
             const {
                 ethers,
                 judges,
@@ -825,10 +943,41 @@ describe("QuestManager", function () {
                 "ipfs://QmExampleProof"
             );
 
+            const votingDeadline =
+                deadline + Number(await questManager.VOTING_PERIOD());
+
             await ethers.provider.send("evm_setNextBlockTimestamp", [
-                deadline + 2 * 24 * 60 * 60,
+                votingDeadline,
             ]);
-            await ethers.provider.send("evm_mine", []);
+
+            await expect(
+                questManager.connect(judges[0]).vote(1, true)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "VotingDeadlinePassed"
+            );
+        });
+
+        it("Should reject vote one second after voting deadline", async function () {
+            const {
+                ethers,
+                judges,
+                player,
+                questManager,
+                deadline,
+            } = await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            const votingDeadline =
+                deadline + Number(await questManager.VOTING_PERIOD());
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                votingDeadline + 1,
+            ]);
 
             await expect(
                 questManager.connect(judges[0]).vote(1, true)
@@ -1169,8 +1318,71 @@ describe("QuestManager", function () {
     });
 
     // ---------------------------------------------------------------------
-    // Закрытие квеста без большинства
+    // Закрытие квеста
     // ---------------------------------------------------------------------
+
+    describe("finalizeQuest validation", function() {
+        it("Should reject finalizeQuest of non-existent quest", async function () {
+            const { questManager } = await deployFixture();
+
+            const nonExistentQuestId = await questManager.nextQuestId();
+
+            await expect(
+                questManager.finalizeQuest(nonExistentQuestId)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "QuestNotFound"
+            );
+        });
+
+        it("Should reject finalizeQuest of active quest before proof submission deadline", async function () {
+            const { questManager } = await createTestQuest();
+
+            await expect(
+                questManager.finalizeQuest(1)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "ProofDeadlineNotPassed"
+            );
+        });
+
+        it("Should reject finalizeQuest before voting deadline when there is no majority", async function () {
+            const { player, questManager, judges } =
+                await createTestQuest();
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmExampleProof"
+            );
+
+            await questManager.connect(judges[0]).vote(1, true);
+
+            await expect(
+                questManager.finalizeQuest(1)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "VotingDeadlineNotPassed"
+            );
+        });
+
+        it("Should reject repeated finalizeQuest", async function () {
+            const { ethers, questManager, deadline } =
+                await createTestQuest();
+
+            await ethers.provider.send("evm_setNextBlockTimestamp", [
+                deadline,
+            ]);
+
+            await questManager.finalizeQuest(1);
+
+            await expect(
+                questManager.finalizeQuest(1)
+            ).to.be.revertedWithCustomError(
+                questManager,
+                "WrongStatus"
+            ).withArgs(3); // Failed
+        });
+    });
 
     describe("finalizeQuest timeout", function () {
         it("Should fail quest when voting period ends without majority", async function () {
@@ -1295,6 +1507,82 @@ describe("QuestManager", function () {
     });
 
     // ---------------------------------------------------------------------
+    // Защита от повторного входа
+    // ---------------------------------------------------------------------
+
+    describe("Reentrancy protection", function () {
+        it("Should reject reentrant vote and finalizeQuest calls from GuildRewards", async function () {
+            const { ethers } = await network.create();
+
+            const signers = await ethers.getSigners();
+            const player = signers[0];
+            const judges = signers.slice(1, 4);
+
+            const gold = await ethers.deployContract("MockGoldToken");
+
+            const guildRewards = await ethers.deployContract(
+                "ReentrantMockGuildRewards"
+            );
+
+            const questManager = await ethers.deployContract("QuestManager", [
+                await gold.getAddress(),
+                await guildRewards.getAddress(),
+            ]);
+
+            const questStake = stake("100");
+
+            await gold.mint(player.address, stake("100000"));
+
+            const latestBlock = await ethers.provider.getBlock("latest");
+            const deadline = latestBlock!.timestamp + 3600;
+
+            await gold.mint(
+                await questManager.getAddress(),
+                stake("1000")
+            );
+
+            await gold.connect(player).approve(
+                await questManager.getAddress(),
+                questStake
+            );
+
+            await questManager.createQuest(
+                "Reentrancy test",
+                questStake,
+                deadline,
+                judges.map((judge: any) => judge.address),
+                1
+            );
+
+            await questManager.connect(player).submitProof(
+                1,
+                "ipfs://QmReentrancyTest"
+            );
+
+            await guildRewards.configureAttack(
+                await questManager.getAddress(),
+                1
+            );
+
+            // Два голоса "за" закрывают квест успешно.
+            await questManager.connect(judges[0]).vote(1, true);
+            await questManager.connect(judges[1]).vote(1, true);
+
+            const reentrancyError = ethers.id(
+                "ReentrancyGuardReentrantCall()"
+            ).slice(0, 10);
+
+            expect(await guildRewards.rewardPlayerCalls()).to.equal(1);
+
+            expect(await guildRewards.voteCallSucceeded()).to.equal(false);
+            expect(await guildRewards.finalizeCallSucceeded()).to.equal(false);
+
+            expect(await guildRewards.voteError()).to.equal(reentrancyError);
+            expect(await guildRewards.finalizeError()).to.equal(reentrancyError);
+        });
+    });
+
+    // ---------------------------------------------------------------------
     // Геттеры
     // ---------------------------------------------------------------------
 
@@ -1327,6 +1615,18 @@ describe("QuestManager", function () {
             expect(
                 await questManager.getQuestsByJudge(signers[9].address)
             ).to.deep.equal([]);
+        });
+
+        it("Should return zero when balance is less than liabilities", async function () {
+            const { gold, questManager } = await createTestQuest();
+
+            const questManagerAddress = await questManager.getAddress();
+
+            const contractBalance = await gold.balanceOf(questManagerAddress);
+
+            await gold.burn(questManagerAddress, contractBalance);
+
+            expect(await questManager.freeTreasury()).to.equal(0);
         });
     });
 });
