@@ -548,6 +548,205 @@ describe("GuildRewards", function () {
     expect(newHP).to.equal(60n);
   });
 
+  describe("penalizeJudge", function () {
+    //подготавливаем окружение для тестирования штрафов судей.
+    async function deployFixture() {
+      const { ethers } = await network.create();
+
+      //получаем тестовые аккаунты.
+      const [deployer, judge, attacker] = await ethers.getSigners();
+
+      //разворачиваем контракт наград.
+      const guildRewards = await ethers.deployContract("GuildRewards", [
+        "http://localhost:5173/metadata/",
+      ]);
+
+      //разворачиваем тестовый QuestManager.
+      const mockManager = await ethers.deployContract("MockQuestManager", [
+        await guildRewards.getAddress(),
+      ]);
+
+      //назначаем управляющий контракт.
+      await guildRewards.setQuestManager(await mockManager.getAddress());
+
+      return { guildRewards, mockManager, deployer, judge, attacker };
+    }
+
+    it("Посторонний пользователь не может штрафовать судью", async function () {
+      const { guildRewards, judge, attacker } = await deployFixture();
+
+      //получаем идентификатор роли QuestManager.
+      const role = await guildRewards.QUEST_MANAGER_ROLE();
+
+      //посторонний пользователь пытается оштрафовать судью.
+      await expect(guildRewards.connect(attacker).penalizeJudge(judge.address))
+        .to.be.revertedWithCustomError(
+          guildRewards,
+          "AccessControlUnauthorizedAccount",
+        )
+        .withArgs(attacker.address, role);
+    });
+
+    it("Штраф судьи не уменьшает XP ниже нуля", async function () {
+      const { guildRewards, mockManager, judge } = await deployFixture();
+
+      //получаем первоначальные характеристики судьи.
+      const [initialXP, initialLevel, initialHP] = await guildRewards.getStats(
+        judge.address,
+      );
+
+      expect(initialXP).to.equal(0n);
+      expect(initialLevel).to.equal(1n);
+      expect(initialHP).to.equal(100n);
+
+      //применяем штраф через управляющий контракт.
+      await mockManager.penalizeJudge(judge.address);
+
+      //получаем характеристики после штрафа.
+      const [xp, level, hp] = await guildRewards.getStats(judge.address);
+
+      //проверяем отсутствие отрицательного опыта.
+      expect(xp).to.equal(0n);
+
+      //проверяем сохранение минимального уровня.
+      expect(level).to.equal(1n);
+
+      //проверяем неизменность здоровья.
+      expect(hp).to.equal(initialHP);
+    });
+
+    it("Штраф судьи корректно рассчитывается на разных уровнях", async function () {
+      const { guildRewards, mockManager, judge } = await deployFixture();
+
+      //задаём проверяемые уровни и ожидаемые штрафы.
+      const cases = [
+        { level: 6n, penalty: 0n },
+        { level: 7n, penalty: 1n },
+        { level: 11n, penalty: 6n },
+      ];
+
+      //начальный идентификатор тренировочного квеста.
+      let questId = 1;
+
+      //последовательно проверяем каждый уровень.
+      for (const testCase of cases) {
+        //прокачиваем судью до необходимого уровня.
+        while (
+          (await guildRewards.getStats(judge.address))[1] < testCase.level
+        ) {
+          await mockManager.rewardPlayer(judge.address, questId++, 0);
+        }
+
+        //получаем характеристики до штрафа.
+        const [oldXP, oldLevel, oldHP] = await guildRewards.getStats(
+          judge.address,
+        );
+
+        //проверяем достижение нужного уровня.
+        expect(oldLevel).to.equal(testCase.level);
+
+        //применяем штраф за отсутствие голоса.
+        await mockManager.penalizeJudge(judge.address);
+
+        //получаем характеристики после штрафа.
+        const [newXP, , newHP] = await guildRewards.getStats(judge.address);
+
+        //сравниваем фактический штраф с ожидаемым.
+        expect(oldXP - newXP).to.equal(testCase.penalty);
+
+        //проверяем неизменность здоровья.
+        expect(newHP).to.equal(oldHP);
+      }
+    });
+
+    it("Штраф судьи понижает уровень при переходе порога XP", async function () {
+      const { guildRewards, mockManager, judge } = await deployFixture();
+
+      //прокачиваем судью до 11 уровня.
+      for (let i = 1; i <= 23; i++) {
+        await mockManager.rewardPlayer(judge.address, i, 0);
+      }
+
+      //проверяем характеристики после прокачки.
+      const [initialXP, initialLevel, initialHP] = await guildRewards.getStats(
+        judge.address,
+      );
+
+      expect(initialXP).to.equal(1012n);
+      expect(initialLevel).to.equal(11n);
+      expect(initialHP).to.equal(100n);
+
+      //применяем два штрафа для достижения границы уровня.
+      await mockManager.penalizeJudge(judge.address);
+      await mockManager.penalizeJudge(judge.address);
+
+      //проверяем сохранение 11 уровня при 1000 XP.
+      const [borderXP, borderLevel] = await guildRewards.getStats(
+        judge.address,
+      );
+
+      expect(borderXP).to.equal(1000n);
+      expect(borderLevel).to.equal(11n);
+
+      //применяем штраф, понижающий уровень судьи.
+      await mockManager.penalizeJudge(judge.address);
+
+      //получаем итоговые характеристики.
+      const [finalXP, finalLevel, finalHP] = await guildRewards.getStats(
+        judge.address,
+      );
+
+      //проверяем списание опыта.
+      expect(finalXP).to.equal(994n);
+
+      //проверяем понижение уровня.
+      expect(finalLevel).to.equal(10n);
+
+      //проверяем неизменность здоровья.
+      expect(finalHP).to.equal(initialHP);
+    });
+
+    it("Штраф судьи сохраняет HP и испускает StatsChanged", async function () {
+      const { guildRewards, mockManager, judge } = await deployFixture();
+
+      //прокачиваем судью до 11 уровня.
+      for (let i = 1; i <= 23; i++) {
+        await mockManager.rewardPlayer(judge.address, i, 0);
+      }
+
+      //имитируем провал личного квеста для снижения HP.
+      await mockManager.penalizePlayer(judge.address);
+
+      //получаем характеристики до штрафа судьи.
+      const [oldXP, oldLevel, oldHP] = await guildRewards.getStats(
+        judge.address,
+      );
+
+      expect(oldXP).to.equal(987n);
+      expect(oldLevel).to.equal(10n);
+      expect(oldHP).to.equal(80n);
+
+      //применяем штраф и проверяем событие изменения характеристик.
+      await expect(mockManager.penalizeJudge(judge.address))
+        .to.emit(guildRewards, "StatsChanged")
+        .withArgs(judge.address, oldXP, 983n, oldHP, oldHP, oldLevel, oldLevel);
+
+      //получаем характеристики после штрафа.
+      const [newXP, newLevel, newHP] = await guildRewards.getStats(
+        judge.address,
+      );
+
+      //проверяем списание 4 XP на 10 уровне.
+      expect(oldXP - newXP).to.equal(4n);
+
+      //проверяем сохранение уровня.
+      expect(newLevel).to.equal(oldLevel);
+
+      //проверяем сохранение неполного здоровья.
+      expect(newHP).to.equal(oldHP);
+    });
+  });
+
   //проверка первоначального назначения судей.
   describe("initializeJudges", function () {
     //подготавливаем окружение для каждого теста.
