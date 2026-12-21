@@ -9,6 +9,7 @@ import {
   useWatchPlayerStats,
 } from "../hooks/useStats";
 import "../styles/profile.css";
+import { GlitchTitle } from "../components/ui";
 
 const profileAttributes = [
   "Дисциплина",
@@ -85,7 +86,7 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
 
   return (
     <section className="profile">
-      <h1 className="profile__title">Профиль</h1>
+      <GlitchTitle className="profile__title">Профиль</GlitchTitle>
 
       <section className="profile-progress" aria-label="Опыт и здоровье">
         {!canShowStats && (

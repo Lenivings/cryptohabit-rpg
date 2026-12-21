@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import QuestCard from "../components/QuestCard";
-import { Button, Chip } from "../components/ui";
+import { Button, Chip, GlitchTitle } from "../components/ui";
 import { useQuests } from "../hooks/useQuests";
 import { questStatuses, type QuestStatus } from "../types/quest";
 import "../styles/quest-board.css";
@@ -66,7 +66,7 @@ export default function QuestBoard() {
   return (
     <section className="quest-board">
       <div className="quest-board__title-row">
-        <h1 className="quest-board__title">Доска квестов</h1>
+        <GlitchTitle className="quest-board__title">Доска квестов</GlitchTitle>
         <Button onClick={openCreateQuest}>+ Новый квест</Button>
       </div>
 

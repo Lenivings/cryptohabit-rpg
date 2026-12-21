@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { InventoryRing, ItemView, type ItemData } from "../components/ui";
+import {
+  GlitchTitle,
+  InventoryRing,
+  ItemView,
+  type ItemData,
+} from "../components/ui";
 import { itemIds, useOwnedItems } from "../hooks/useOwnedItems";
 import "../styles/inventory.css";
 
@@ -22,8 +27,15 @@ export default function Inventory() {
   const { owned: openedItems, counts } = useOwnedItems();
   const openedCount = openedItems.length;
 
-  // предмет, открытый в крупном просмотре (ItemView); null - окно закрыто
+  // предмет в крупном просмотре (ItemView) и карта, по которой кликнули:
+  // из неё окно вырастает и в неё уходит при закрытии; null - окно закрыто
   const [viewed, setViewed] = useState<ItemData | null>(null);
+  const [origin, setOrigin] = useState<HTMLElement | null>(null);
+
+  function openItem(item: ItemData, card: HTMLElement) {
+    setViewed(item);
+    setOrigin(card);
+  }
   const viewedIndex = viewed
     ? openedItems.findIndex((item) => item.id === viewed.id)
     : -1;
@@ -36,7 +48,7 @@ export default function Inventory() {
 
   return (
     <section className="inventory">
-      <h1 className="inventory__title">Инвентарь</h1>
+      <GlitchTitle className="inventory__title">Инвентарь</GlitchTitle>
 
       <p className="inventory__summary">
         Открыто {openedCount} из 20 предметов. Закрытые карты откроются, когда
@@ -73,9 +85,13 @@ export default function Inventory() {
       </div>
 
       {/* двойное кольцо: закрытые карты переворачиваются по клику,
-          открытые предметы открывают крупный просмотр */}
+          открытые предметы открывают крупный портал поверх (Inspect) */}
       <div className="inventory__ring">
-        <InventoryRing slots={slots} onOpen={setViewed} />
+        <InventoryRing
+          slots={slots}
+          // пока открыт ItemView коллекции, кольца не крутятся
+          paused={viewed !== null}
+        />
       </div>
 
       <section
@@ -100,7 +116,7 @@ export default function Inventory() {
                   className="inventory__collection-card"
                   data-rarity={item.rarity}
                   aria-label={`${item.name}: открыть просмотр`}
-                  onClick={() => setViewed(item)}
+                  onClick={(event) => openItem(item, event.currentTarget)}
                 >
                   <img src={item.image} alt="" />
                 </button>
@@ -129,30 +145,24 @@ export default function Inventory() {
         </ul>
       </section>
 
-      {/* крупный просмотр поверх страницы; клик по фону закрывает */}
+      {/* крупный просмотр поверх страницы (фон и закрытие - внутри ItemView) */}
       {viewed && (
-        <div
-          className="inventory__overlay"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setViewed(null);
-          }}
-        >
-          <ItemView
-            item={viewed}
-            count={Number(counts.get(viewed.id) ?? 0n)}
-            onClose={() => setViewed(null)}
-            onPrev={
-              viewedIndex > 0
-                ? () => setViewed(openedItems[viewedIndex - 1])
-                : undefined
-            }
-            onNext={
-              viewedIndex < openedItems.length - 1
-                ? () => setViewed(openedItems[viewedIndex + 1])
-                : undefined
-            }
-          />
-        </div>
+        <ItemView
+          item={viewed}
+          origin={origin}
+          count={Number(counts.get(viewed.id) ?? 0n)}
+          onClose={() => setViewed(null)}
+          onPrev={
+            viewedIndex > 0
+              ? () => setViewed(openedItems[viewedIndex - 1])
+              : undefined
+          }
+          onNext={
+            viewedIndex < openedItems.length - 1
+              ? () => setViewed(openedItems[viewedIndex + 1])
+              : undefined
+          }
+        />
       )}
     </section>
   );

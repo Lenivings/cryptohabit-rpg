@@ -1,8 +1,8 @@
 /* общие UI-компоненты: Button, StatusBadge, Chip, Field */
 
-/* Button */
+/*  Button  */
 
-/* Face */
+/* Face из Figma */
 .ui-button {
   box-sizing: border-box;
   display: inline-flex;
@@ -55,9 +55,9 @@
   color: var(--color-danger);
 }
 
-/* Hover (только у активной кнопки) */
+/*  Hover (только у активной кнопки)  */
 
-/* Primary · Hover */
+/* Primary · Hover - циановое свечение и тень шире на 2px */
 .ui-button[data-variant="primary"]:hover:not(:disabled) {
   box-shadow:
     0 0 24px 4px color-mix(in srgb, var(--color-neon-cyan) 45%, transparent),
@@ -65,19 +65,19 @@
   font-weight: 600;
 }
 
-/* Gold · Hover */
+/* Gold · Hover - циановая рамка, тень обычная */
 .ui-button[data-variant="gold"]:hover:not(:disabled) {
   border-color: var(--color-neon-cyan);
 }
 
-/* Secondary · Hover и Danger · Hover */
+/* Secondary · Hover и Danger · Hover - циановая рамка, тень шире на 2px */
 .ui-button[data-variant="secondary"]:hover:not(:disabled),
 .ui-button[data-variant="danger"]:hover:not(:disabled) {
   border-color: var(--color-neon-cyan);
   box-shadow: 4px 4px 0 2px #000;
 }
 
-/* Pressed */
+/*  Pressed  */
 
 /* кнопка сдвигается на 4px вправо-вниз, вместо тени - тень внутри;
    рамка возвращается к цвету Default */
@@ -103,14 +103,14 @@
   border-color: var(--color-danger);
 }
 
-/* фокус с клавиатуры */
+/*  фокус с клавиатуры  */
 
 .ui-button:focus-visible {
   outline: 2px solid var(--color-neon-cyan);
   outline-offset: 4px;
 }
 
-/* Loading и заблокированная */
+/*  Loading и заблокированная  */
 
 /* Primary · Loading */
 .ui-button[data-variant="primary"]:disabled,
@@ -139,7 +139,7 @@
   cursor: not-allowed;
 }
 
-/* квадратик загрузки как в vote-modal · транзакция*/
+/* квадратик загрузки как в vote-modal · транзакция */
 .ui-button__spinner {
   flex-shrink: 0;
   box-sizing: border-box;
@@ -156,7 +156,7 @@
   }
 }
 
-/* StatusBadge */
+/*  StatusBadge  */
 
 .ui-badge {
   box-sizing: border-box;
@@ -193,7 +193,7 @@
   color: var(--color-status-draw);
 }
 
-/* Chip */
+/*  Chip  */
 
 .ui-chip {
   position: relative;
@@ -244,7 +244,7 @@
   cursor: not-allowed;
 }
 
-/* Field */
+/*  Field  */
 
 .ui-field {
   display: grid;
@@ -289,7 +289,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 15%, transparent);
 }
 
-/* сам input БЕЗ рамки: её рисует .ui-field__box */
+/* сам input без рамки: её рисует .ui-field__box */
 .ui-field .ui-field__control {
   flex: 1;
   align-self: stretch;
@@ -354,8 +354,10 @@
   white-space: nowrap;
 }
 
-/* AngledBanner */
+/*  AngledBanner  */
 
+/* размеры по умолчанию - lg (44px): отступы 8×24, текст 22/28,
+   скос 10px, тень сдвинута на 6px */
 .ui-banner {
   --banner-bg: var(--color-neon-magenta);
   --banner-shadow: var(--color-neon-cyan);
@@ -374,7 +376,8 @@
   white-space: nowrap;
 }
 
-/* плашка (::after) и тень (::before) - одинаковые параллелограммы */
+/* плашка (::after) и тень (::before) - одинаковые параллелограммы;
+   справа они на величину скоса шире текста, как Rectangle 1 */
 .ui-banner::before,
 .ui-banner::after {
   position: absolute;
@@ -416,7 +419,7 @@
   font-weight: 700;
 }
 
-/* баннеры уровня в профиле */
+/* md (37px) - баннеры уровня в профиле */
 .ui-banner[data-size="md"] {
   --banner-skew: 8px;
   --banner-offset: 5px;
@@ -426,7 +429,7 @@
   line-height: 23px;
 }
 
-/* «Новый предмет» рядом с предметом */
+/* sm (30px) - «Новый предмет» рядом с предметом */
 .ui-banner[data-size="sm"] {
   --banner-skew: 6px;
   --banner-offset: 4px;
@@ -436,7 +439,7 @@
   line-height: 19px;
 }
 
-/* HazardTape */
+/*  HazardTape  */
 
 /* плитка повторяется по горизонтали на всю ширину блока */
 .ui-hazard {
@@ -446,15 +449,40 @@
   background: url("/assets/bg/hazard-tile.png") repeat-x left center;
 }
 
-/* ничья: лавандовая плитка */
+/* ничья: лавандовая плитка и рамка 2px сверху и снизу */
 .ui-hazard[data-tone="draw"] {
   border-block: 2px solid var(--color-status-draw);
   background: url("/assets/bg/stripe-tile-draw.png") repeat;
 }
 
-/* SealedFlip */
+/* лента стоит на месте;
+   при провале - одна короткая тряска */
+.ui-hazard[data-shake] {
+  animation: ui-hazard-shake 0.4s ease-in-out 0.3s 1;
+}
 
-/* сама кнопка: без своего фона */
+@keyframes ui-hazard-shake {
+  20%,
+  60% {
+    translate: -4px 0;
+  }
+
+  40%,
+  80% {
+    translate: 4px 0;
+  }
+}
+
+/* «уменьшить движение»: без тряски */
+@media (prefers-reduced-motion: reduce) {
+  .ui-hazard[data-shake] {
+    animation: none;
+  }
+}
+
+/*  SealedFlip  */
+
+/* сама кнопка: без своего фона, размер карты 176×275 */
 .ui-sealed {
   display: inline-block;
   inline-size: 176px;
@@ -493,7 +521,7 @@
   backface-visibility: hidden;
 }
 
-/* лицо: градиент, тонкая внутренняя рамка */
+/* лицо: градиент, тонкая внутренняя рамка, отступ 9px */
 .ui-sealed__face--front {
   align-items: center;
   padding: 9px;
@@ -505,7 +533,7 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
 }
 
-/* оборот: уже повёрнут на 180°, поэтому после поворота карты смотрит на нас */
+/* оборот: уже повёрнут на 180 гр., поэтому после поворота карты смотрит на нас */
 .ui-sealed__face--back {
   align-items: center;
   justify-content: center;
@@ -515,7 +543,7 @@
   transform: rotateY(180deg);
 }
 
-/* окно с полосатой плиткой и тенью внутрь */
+/* окно 152×222 с полосатой плиткой и тенью внутрь */
 .ui-sealed__window {
   position: relative;
   flex-shrink: 0;
@@ -529,7 +557,7 @@
     inset 0 0 26px 8px #000;
 }
 
-/* пол-сетка: голубые линии, наклонённые в перспективу */
+/* пол-сетка: голубые линии, наклонённые в перспективу (как Rectangle 17) */
 .ui-sealed__floor {
   position: absolute;
   left: -112px;
@@ -551,7 +579,7 @@
   transform-origin: top center;
 }
 
-/* тёмный градиент сверху окна */
+/* тёмный градиент сверху окна (Rectangle 13) */
 .ui-sealed__shade {
   position: absolute;
   left: -4px;
@@ -599,16 +627,83 @@
   border-radius: 14px;
 }
 
-/* при «уменьшить движение» карта меняет сторону без поворота */
+/* Hover (Figma: Hover-Sealed): карта поднимается на 16px, вокруг
+   мягкое свечение цвета линий, «?» сдвигается и наклоняется на 7 гр. */
+.ui-sealed__inner {
+  transition:
+    transform 0.6s cubic-bezier(0.4, 0.1, 0.2, 1),
+    translate 0.2s ease-out;
+}
+
+.ui-sealed__face--front,
+.ui-sealed__window,
+.ui-sealed__mark {
+  transition:
+    box-shadow 0.2s ease-out,
+    filter 0.2s ease-out,
+    transform 0.2s ease-out;
+}
+
+.ui-sealed:hover .ui-sealed__inner {
+  translate: 0 -16px;
+}
+
+.ui-sealed:hover .ui-sealed__face--front {
+  box-shadow: 0 0 30px 1px var(--color-line);
+}
+
+.ui-sealed:hover .ui-sealed__window {
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 25%));
+}
+
+.ui-sealed:hover .ui-sealed__mark {
+  transform: translate(3px, -3px) rotate(7deg);
+}
+
+/* при «уменьшить движение» карта меняет сторону без поворота
+   и не прыгает при наведении */
 @media (prefers-reduced-motion: reduce) {
-  .ui-sealed__inner {
+  .ui-sealed__inner,
+  .ui-sealed__face--front,
+  .ui-sealed__window,
+  .ui-sealed__mark {
     transition: none;
+  }
+
+  .ui-sealed:hover .ui-sealed__inner {
+    translate: none;
   }
 }
 
-/* ItemView */
+/*  ItemView  */
 
-/* цвет редкости: красятся рамки, свечение, тег и полоски */
+/* фон под окном: затемнение + размытие, проявляется за 0,25 с */
+.ui-item-view-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: var(--space-24);
+  background: rgb(11 10 20 / 72%);
+  backdrop-filter: blur(6px);
+  animation: ui-item-view-fade 0.25s ease-out backwards;
+  transition: opacity 0.3s;
+}
+
+/* при закрытии фон гаснет вместе с уменьшением окна */
+.ui-item-view-backdrop[data-closing] {
+  opacity: 0;
+}
+
+@keyframes ui-item-view-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* цвет редкости: им красятся рамки, свечение, тег и полоски */
 .ui-item-view {
   --item-color: var(--rarity-common);
 
@@ -626,7 +721,7 @@
   --item-color: var(--rarity-epic);
 }
 
-/* стрелки ‹ › по бокам */
+/* стрелки ‹ › по бокам: Face 64×59 с пиксельной тенью */
 .ui-item-view__nav {
   padding: 0 3px 3px 0;
   border: 0;
@@ -665,13 +760,10 @@
   opacity: 0.4;
 }
 
-/* карточка: рамка и свечение цвета редкости */
+/* карточка 880×508: рамка и свечение цвета редкости */
 .ui-item-view__card {
   position: relative;
   box-sizing: border-box;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-32);
   inline-size: 880px;
   min-block-size: 508px;
   padding: var(--space-32);
@@ -679,114 +771,24 @@
   border-radius: 8px;
   background: var(--color-surface);
   box-shadow: 0 0 48px color-mix(in srgb, var(--item-color) 35%, transparent);
-  animation: ui-item-view-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* рост из карты и уменьшение обратно делает ItemView.tsx (FLIP) */
+  transform-origin: center;
 }
 
-@keyframes ui-item-view-in {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-}
-
-/* портал слева */
-.ui-item-view__slot {
-  position: relative;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  inline-size: 303px;
-  block-size: 440px;
-  border: 4px solid var(--item-color);
-  border-radius: 19px;
-  background: linear-gradient(
-    180deg,
-    var(--color-surface-raised),
-    var(--color-bg)
-  );
-  box-shadow: 0 0 41px color-mix(in srgb, var(--item-color) 50%, transparent);
-}
-
-/* окно с комнатой; картинку комнаты ставит ItemView.tsx через style */
-.ui-item-view__window {
-  position: absolute;
-  inset: 12px;
-  overflow: hidden;
-  border-radius: 11px;
-  background-color: #0d0b1f;
-  background-position: center;
-  background-size: cover;
-}
-
-/* предмет по центру окна, слегка парит */
-.ui-item-view__art {
-  position: absolute;
-  left: calc(50% - 69px);
-  top: 135px;
-  inline-size: 138px;
-  block-size: 138px;
-  object-fit: contain;
-  /* пиксель-арт без размытия при увеличении */
-  image-rendering: pixelated;
-  filter: drop-shadow(
-    0 0 17px color-mix(in srgb, var(--item-color) 70%, transparent)
-  );
-  animation: ui-item-view-float 3s ease-in-out infinite;
-}
-
-@keyframes ui-item-view-float {
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-/* стеклянные панели с названием (сверху) и характеристиками (снизу) */
-.ui-item-view__panel {
-  position: absolute;
-  left: calc(50% - 120px);
-  box-sizing: border-box;
+/* содержимое карточки: портал слева, сведения справа; при листании
+   новое содержимое проявляется за 0,25 с */
+.ui-item-view__content {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 239px;
-  padding: 10.6px 13.3px;
-  border: 1.33px solid rgb(255 255 255 / 16%);
-  border-radius: 10.6px;
-  background: rgb(30 27 58 / 82%);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 65%);
-  text-align: center;
+  align-items: flex-start;
+  gap: var(--space-32);
+  animation: ui-item-view-fade 0.25s ease-out backwards;
 }
 
-.ui-item-view__panel--name {
-  top: 33px;
-  min-block-size: 90px;
-  color: var(--color-ink);
-  font: 700 25.3px / 33px var(--heading);
-}
-
-.ui-item-view__panel--info {
-  top: 312px;
-  min-block-size: 67px;
-  color: var(--item-color);
-  font: 400 14.6px / 20px var(--mono);
-  text-shadow: 0 12px 20px rgb(0 0 0 / 65%);
-}
-
-/* тег редкости, наполовину вылезает за верхний край портала */
-.ui-item-view__tag {
-  position: absolute;
-  left: calc(50% - 85px);
-  top: -21px;
-  box-sizing: border-box;
-  inline-size: 171px;
-  padding: 7px 14px;
-  border: 2.75px solid var(--item-color);
-  border-radius: 6.9px;
-  background: var(--color-bg);
-  box-shadow: 0 9.6px 24.8px rgb(0 0 0 / 65%);
-  color: var(--item-color);
-  font: 700 16.5px / 21px var(--heading);
-  text-align: center;
-  text-transform: uppercase;
+/* обёртка портала задаёт перспективу для наклона за курсором;
+   сам портал - компонент Portal size="md" (303×440) */
+.ui-item-view__portal {
+  flex-shrink: 0;
+  perspective: 900px;
 }
 
 /* правая колонка */
@@ -866,16 +868,29 @@
   font: 400 14px / 15px var(--sans);
 }
 
-/* заливка - градиент до --fill, остальное тёмное */
+/* тёмная дорожка и заливка длиной --fill */
 .ui-item-view__track {
   flex: 1;
   block-size: 6px;
-  background: linear-gradient(
-      90deg,
-      var(--item-color) var(--fill),
-      transparent var(--fill)
-    )
-    var(--color-bg);
+  background: var(--color-bg);
+}
+
+/* заливка растёт слева от 0 (scaleX); каждая следующая полоска
+   стартует на 80 мс позже (--i - номер полоски) */
+.ui-item-view__fill {
+  display: block;
+  inline-size: var(--fill);
+  block-size: 100%;
+  background: var(--item-color);
+  transform-origin: left;
+  animation: ui-item-view-fill 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(150ms + var(--i) * 80ms);
+}
+
+@keyframes ui-item-view-fill {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .ui-item-view__stat-value {
@@ -914,7 +929,7 @@
   font: 400 14px / 15px var(--mono);
 }
 
-/* крестик в правом верхнем углу карточки */
+/* крестик 32×32 в правом верхнем углу карточки */
 .ui-item-view__close {
   position: absolute;
   top: 18px;
@@ -941,37 +956,117 @@
   outline-offset: 2px;
 }
 
-/* «уменьшить движение»: без появления и без парения */
+/* «уменьшить движение»: без парения, смены и роста полосок -
+   окно появляется простым fade 150 мс (ItemView.tsx) */
 @media (prefers-reduced-motion: reduce) {
-  .ui-item-view__card,
-  .ui-item-view__art {
+  .ui-item-view__content,
+  .ui-item-view__fill {
     animation: none;
   }
 }
 
-/* InventoryRing */
+/*  InventoryRing  */
 
-/* два кольца друг под другом */
+/* весь цилиндр: сцена + стрелки поверх неё */
 .ui-rings {
-  display: grid;
-  gap: var(--space-24);
+  /* радиус такой, чтобы соседние порталы 220px не налезали друг на друга */
+  --ring-radius: 370px;
+  /* расстояние между этажами: портал 320px + 80px просвета */
+  --floor-step: 400px;
+  /* высота сцены и центр верхнего этажа на ней */
+  --stage-height: 500px;
+  --ring-center: 215px;
+  /* нижний этаж стоит симметрично */
+  --ring-focus: calc(
+    var(--ring-center) + var(--ring-row) *
+      (var(--stage-height) - 2 * var(--ring-center))
+  );
+
+  position: relative;
   inline-size: 100%;
 }
 
-/* одно кольцо: стрелка · сцена · стрелка */
-.ui-ring {
-  --ring-radius: 330px;
-  --ring-turn: 0deg;
-
-  display: grid;
-  grid-template-columns: 40px 1fr 40px;
-  align-items: center;
-  gap: var(--space-16);
+/* сцена: перспектива смотрит в центр текущего этажа; сверху и снизу
+   края плавно гаснут - снизу из-под них выглядывает нижнее кольцо */
+.ui-rings__stage {
+  position: relative;
+  block-size: var(--stage-height);
+  overflow: hidden;
+  perspective: 1400px;
+  perspective-origin: 50% var(--ring-focus);
+  transition: perspective-origin 0.7s cubic-bezier(0.4, 0.1, 0.2, 1);
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    #000 9%,
+    #000 80%,
+    transparent 100%
+  );
 }
 
-/* стрелки по бокам кольца, как в макете */
-.ui-ring__nav {
-  position: relative;
+/* scene уезжает вверх, когда смотрим на нижнее кольцо: центр нижнего
+   этажа встаёт на --ring-focus */
+.ui-rings__scene {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translateY(
+    calc(
+      var(--ring-focus) - var(--ring-center) - var(--ring-row) *
+        var(--floor-step)
+    )
+  );
+  transition: transform 0.7s cubic-bezier(0.4, 0.1, 0.2, 1);
+}
+
+/* этаж: точка в центре сцены, сдвинутая вниз на свой номер этажа */
+.ui-rings__floor {
+  position: absolute;
+  left: 50%;
+  top: var(--ring-center);
+  transform-style: preserve-3d;
+  transform: translateY(calc(var(--floor) * var(--floor-step)));
+}
+
+/* сцена, этажи и track - пустые обёртки, но в 3D у каждой есть своя
+   плоскость.*/
+.ui-rings__stage,
+.ui-rings__scene,
+.ui-rings__floor,
+.ui-rings__track {
+  pointer-events: none;
+}
+
+.ui-rings__slot {
+  pointer-events: auto;
+}
+
+/* track крутит InventoryRing.tsx: translateZ(-радиус) rotateY(угол) */
+.ui-rings__track {
+  transform-style: preserve-3d;
+}
+
+/* карта повёрнута на свой угол и вынесена на радиус; 3D не сплющивается,
+   поэтому карты на задней стороне кольца видны своим оборотом */
+.ui-rings__slot {
+  position: absolute;
+  left: -88px;
+  top: -137.5px;
+  inline-size: 176px;
+  block-size: 275px;
+  transform-style: preserve-3d;
+  transform: rotateY(var(--slot-angle)) translateZ(var(--ring-radius));
+}
+
+/* SealedFlip внутри кольца живёт в общем 3D кольца, без своей перспективы */
+.ui-rings__slot .ui-sealed {
+  transform-style: preserve-3d;
+  perspective: none;
+}
+
+/* стрелки 40×40: ← → по бокам, ↑ ↓ по центру сверху и снизу */
+.ui-rings__nav {
+  position: absolute;
   z-index: 1;
   box-sizing: border-box;
   inline-size: 40px;
@@ -984,163 +1079,636 @@
   cursor: pointer;
 }
 
-.ui-ring__nav:hover {
+.ui-rings__nav[data-side="left"],
+.ui-rings__nav[data-side="right"] {
+  top: calc(var(--ring-focus) - 20px);
+  transition: top 0.7s cubic-bezier(0.4, 0.1, 0.2, 1);
+}
+
+.ui-rings__nav[data-side="left"] {
+  left: 0;
+}
+
+.ui-rings__nav[data-side="right"] {
+  right: 0;
+}
+
+.ui-rings__nav[data-side="top"],
+.ui-rings__nav[data-side="bottom"] {
+  left: calc(50% - 20px);
+}
+
+.ui-rings__nav[data-side="top"] {
+  top: 0;
+}
+
+.ui-rings__nav[data-side="bottom"] {
+  bottom: 0;
+}
+
+.ui-rings__nav:hover {
   border-color: var(--color-neon-cyan);
 }
 
-.ui-ring__nav:focus-visible {
+.ui-rings__nav:focus-visible {
   outline: 2px solid var(--color-neon-cyan);
   outline-offset: 2px;
 }
 
-/* сцена задаёт перспективу; высота = карта 275px + запас */
-.ui-ring__stage {
-  position: relative;
-  block-size: 300px;
-  perspective: 1600px;
-}
-
-/* track отодвигает кольцо назад (передняя карта в натуральный размер),
-   чуть наклоняет его и поворачивает стрелками на --ring-turn */
-.ui-ring__track {
+/* открытый предмет: кнопка без своего вида, внутри Portal Mini 220×320;
+   портал крупнее закрытой карты, поэтому стоит по центру слота */
+.ui-ring-item {
   position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform: translateZ(calc(var(--ring-radius) * -1)) rotateX(-6deg)
-    rotateY(var(--ring-turn));
-  transition: transform 0.6s cubic-bezier(0.4, 0.1, 0.2, 1);
-}
-
-/* spin - медленное вращение по кругу (один оборот за 80 секунд) */
-.ui-ring__spin {
-  position: absolute;
-  inset: 0;
-  margin: 0;
+  left: calc(50% - 110px);
+  top: calc(50% - 160px);
   padding: 0;
-  list-style: none;
-  transform-style: preserve-3d;
-  animation: ui-ring-spin 80s linear infinite;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
 }
 
-/* нижнее кольцо крутится навстречу верхнему */
-.ui-ring[data-direction="reverse"] .ui-ring__spin {
-  animation-direction: reverse;
+.ui-ring-item:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 6px;
 }
 
-/* мышка или фокус на кольце - оно останавливается, чтобы попасть по карте */
-.ui-ring:hover .ui-ring__spin,
-.ui-ring:focus-within .ui-ring__spin {
-  animation-play-state: paused;
-}
+/* узкий экран: цилиндр меньше */
+@media (max-width: 960px) {
+  .ui-rings {
+    --ring-radius: 260px;
+  }
 
-@keyframes ui-ring-spin {
-  to {
-    transform: rotateY(-360deg);
+  .ui-rings__stage {
+    scale: 0.8;
   }
 }
 
-/* карта: в центре сцены, повёрнута на свой угол и вынесена на радиус;
-   карты, которые смотрят от нас (задняя часть кольца), скрыты */
-.ui-ring__slot {
-  position: absolute;
-  left: calc(50% - 88px);
-  top: calc(50% - 137.5px);
-  inline-size: 176px;
-  block-size: 275px;
-  transform: rotateY(var(--slot-angle)) translateZ(var(--ring-radius));
-  backface-visibility: hidden;
+/* «уменьшить движение»: этажи меняются без проезда
+   (само вращение колец выключает InventoryRing.tsx) */
+@media (prefers-reduced-motion: reduce) {
+  .ui-rings__stage,
+  .ui-rings__scene,
+  .ui-rings__nav {
+    transition: none;
+  }
 }
 
-/* открытый предмет: размер как у SealedFlip, рамка цвета редкости */
-.ui-ring__item {
-  --item-color: var(--rarity-common);
+/*  GlitchTitle  */
 
+/* сам заголовок белый; шрифт и размер задаёт класс страницы */
+.ui-glitch {
+  position: relative;
+  color: var(--color-ink);
+}
+
+/* голубая (::before) и розовая (::after) копии того же текста поверх;
+   "/ ''" после attr() - пустой текст для экранного диктора */
+.ui-glitch::before,
+.ui-glitch::after {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  content: attr(data-text) / "";
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  /* цикл 3,2 с; steps(1, end) - кадры сменяются рывком, без плавности */
+  animation: 3.2s steps(1, end) infinite;
+}
+
+.ui-glitch::before {
+  color: var(--color-neon-cyan);
+  animation-name: ui-glitch-cyan;
+}
+
+.ui-glitch::after {
+  color: var(--color-neon-magenta);
+  animation-name: ui-glitch-magenta;
+}
+
+/* кадры (проценты от 3200 мс): покой 0–2784 мс (0–87%),
+   кадр 1 2784 мс (87%), кадр 2 2816 мс (88%), кадр 3 2912 мс (91%),
+   кадр 4 2944 мс (92%), кадр 5 2976 мс (93%), покой с 3008 мс (94%).
+   clip-path: inset(сверху 0 снизу 0) оставляет видимой только полосу */
+@keyframes ui-glitch-cyan {
+  0% {
+    opacity: 0;
+  }
+
+  /* кадр 1: X −4, Y −1, полоса 10–40% */
+  87% {
+    opacity: 1;
+    clip-path: inset(10% 0 60% 0);
+    transform: translate(-4px, -1px);
+  }
+
+  /* кадр 3: X +3, полоса 40–70% (кадр 2 голубую не меняет) */
+  91% {
+    opacity: 1;
+    clip-path: inset(40% 0 30% 0);
+    transform: translate(3px, 0);
+  }
+
+  /* кадр 5: голубая пропадает, остаётся только розовая */
+  93%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-glitch-magenta {
+  0% {
+    opacity: 0;
+  }
+
+  /* кадр 2: X +4, Y +1, полоса 60–95% */
+  88% {
+    opacity: 1;
+    clip-path: inset(60% 0 5% 0);
+    transform: translate(4px, 1px);
+  }
+
+  /* кадр 4: X −3, полоса 20–50%; держится и в кадре 5 */
+  92% {
+    opacity: 1;
+    clip-path: inset(20% 0 50% 0);
+    transform: translate(-3px, 0);
+  }
+
+  /* покой до конца цикла */
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* «уменьшить движение»: только белый текст, копий нет */
+@media (prefers-reduced-motion: reduce) {
+  .ui-glitch::before,
+  .ui-glitch::after {
+    display: none;
+  }
+}
+
+/*  CountUp  */
+
+/* цифры одной ширины, чтобы число не прыгало, пока набегает */
+.ui-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/*  Portal  */
+
+/* --u - единица размера: все числа ниже из Figma для Mini (220×320),
+   умноженные на --u. sm = 1px (карусель), md = 1.376px (ItemView,
+   303×440), lg = 1.953px (Inspect, 430×625) */
+.ui-portal {
+  --u: 1px;
+  --item-color: var(--rarity-common);
+  /* глубина комнаты и перспектива: задняя стена выходит ~64% ширины окна */
+  --room-depth: calc(180 * var(--u));
+
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  inline-size: calc(220 * var(--u));
+  block-size: calc(320 * var(--u));
+  border: calc(3 * var(--u)) solid var(--item-color);
+  border-radius: calc(14 * var(--u));
+  background: linear-gradient(
+    180deg,
+    var(--color-surface-raised),
+    var(--color-bg)
+  );
+  box-shadow: 0 0 calc(30 * var(--u))
+    color-mix(in srgb, var(--item-color) 50%, transparent);
+  /* наклон за курсором: --tilt-x / --tilt-y ставит родитель (md, lg) */
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition:
+    transform 0.15s ease-out,
+    translate 0.2s ease-out,
+    box-shadow 0.2s ease-out;
+}
+
+.ui-portal[data-size="md"] {
+  --u: 1.376px;
+}
+
+.ui-portal[data-size="lg"] {
+  --u: 1.953px;
+}
+
+.ui-portal[data-rarity="rare"] {
+  --item-color: var(--rarity-rare);
+}
+
+.ui-portal[data-rarity="epic"] {
+  --item-color: var(--rarity-epic);
+}
+
+/* окно 196×296 с отступом 12 от края (9 внутри рамки) */
+.ui-portal__window {
+  position: absolute;
+  inset: calc(9 * var(--u));
+  overflow: hidden;
+  border-radius: calc(8 * var(--u));
+  background: #0d0b1f;
+}
+
+/* комната: контейнер с перспективой. При наклоне точка взгляда
+   (perspective-origin) уезжает от курсора - стены и пол сдвигаются
+   по-настоящему в 3D - параллакс */
+.ui-portal__room {
+  position: absolute;
+  inset: 0;
+  perspective: calc(320 * var(--u));
+  perspective-origin: calc(50% - var(--px, 0) * 60%)
+    calc(50% - var(--py, 0) * 60%);
+  transition: perspective-origin 0.15s ease-out;
+}
+
+.ui-portal__box {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* общая сетка граней: тонкие линии цвета редкости */
+.ui-portal__face {
+  --grid: color-mix(in srgb, var(--item-color) 40%, transparent);
+
+  position: absolute;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      var(--grid) 0 1px,
+      transparent 1px calc(24 * var(--u))
+    ),
+    repeating-linear-gradient(
+      90deg,
+      var(--grid) 0 1px,
+      transparent 1px calc(24 * var(--u))
+    ),
+    linear-gradient(#17134a, #0f0c2c);
+}
+
+/* задняя стена: отодвинута на глубину комнаты, в центре свечение
+   цвета редкости, поверх - точки dot-tile.png того же цвета */
+.ui-portal__face[data-face="back"] {
+  inset: 0;
+  background:
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--item-color) 38%, transparent),
+      transparent
+    ),
+    #0b0a18;
+  transform: translateZ(calc(var(--room-depth) * -1));
+}
+
+/* точки: сама картинка dot-tile.png служит маской, цвет - редкости */
+.ui-portal__face[data-face="back"]::before {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--item-color) 75%, transparent);
+  content: "";
+  mask: url("/assets/bg/dot-tile.png") repeat 0 0 / calc(14 * var(--u));
+}
+
+/* пол и потолок: шириной с окно, длиной в глубину комнаты,
+   повёрнуты на 90 гр. вокруг своего края */
+.ui-portal__face[data-face="floor"],
+.ui-portal__face[data-face="ceiling"] {
+  left: 0;
+  inline-size: 100%;
+  block-size: var(--room-depth);
+}
+
+.ui-portal__face[data-face="floor"] {
+  bottom: 0;
+  transform: rotateX(90deg);
+  transform-origin: bottom;
+}
+
+.ui-portal__face[data-face="ceiling"] {
+  top: 0;
+  transform: rotateX(-90deg);
+  transform-origin: top;
+}
+
+/* боковые стены: высотой с окно, шириной в глубину комнаты */
+.ui-portal__face[data-face="left"],
+.ui-portal__face[data-face="right"] {
+  top: 0;
+  inline-size: var(--room-depth);
+  block-size: 100%;
+}
+
+.ui-portal__face[data-face="left"] {
+  left: 0;
+  transform: rotateY(-90deg);
+  transform-origin: left;
+}
+
+.ui-portal__face[data-face="right"] {
+  right: 0;
+  transform: rotateY(90deg);
+  transform-origin: right;
+}
+
+/* предмет 100×100 висит в глубине комнаты и мягко покачивается (3 с) */
+.ui-portal__art {
+  position: absolute;
+  left: calc(48 * var(--u));
+  top: calc(98 * var(--u));
+  inline-size: calc(100 * var(--u));
+  block-size: calc(100 * var(--u));
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(
+    0 0 calc(12.5 * var(--u))
+      color-mix(in srgb, var(--item-color) 70%, transparent)
+  );
+  /* параллакс: предмет ближе задней стены, сдвигается меньше */
+  translate: calc(var(--px, 0) * -8 * var(--u)) 0;
+  transition: translate 0.15s ease-out;
+  animation: ui-portal-float 3s ease-in-out infinite;
+}
+
+@keyframes ui-portal-float {
+  50% {
+    transform: translateY(calc(-5 * var(--u))) rotate(-2deg);
+  }
+}
+
+.ui-portal:is([data-size="md"], [data-size="lg"]) .ui-portal__art {
+  top: calc(87 * var(--u));
+}
+
+/* стеклянные панели 174px: название сверху, характеристики снизу */
+.ui-portal__panel {
+  position: absolute;
+  left: calc(20 * var(--u));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  inline-size: 176px;
-  block-size: 275px;
-  padding: 9px;
-  border: 3px solid var(--item-color);
-  border-radius: 14px;
-  background: linear-gradient(
-    346.42deg,
-    var(--color-surface-raised) 4.44%,
-    var(--color-bg) 95.56%
-  );
-  box-shadow: 0 0 22px color-mix(in srgb, var(--item-color) 40%, transparent);
-  color: inherit;
-  cursor: pointer;
+  justify-content: center;
+  gap: calc(9.67 * var(--u));
+  inline-size: calc(174 * var(--u));
+  border: calc(0.97 * var(--u)) solid rgb(255 255 255 / 16%);
+  border-radius: calc(7.73 * var(--u));
+  background: rgb(30 27 58 / 82%);
+  text-align: center;
+  /* --lift - подъём на hover, --px - параллакс при наклоне */
+  translate: calc(var(--px, 0) * -12 * var(--u)) var(--lift, 0px);
+  transition:
+    translate 0.2s ease-out,
+    box-shadow 0.2s ease-out;
 }
 
-.ui-ring__item[data-rarity="rare"] {
-  --item-color: var(--rarity-rare);
+.ui-portal__panel--name {
+  top: calc(24.13 * var(--u));
+  padding: calc(7.73 * var(--u)) calc(9.67 * var(--u));
+  box-shadow: 0 calc(3 * var(--u)) calc(11.6 * var(--u)) rgb(0 0 0 / 65%);
+  color: var(--color-ink);
+  font: 700 calc(18.37 * var(--u)) / calc(24 * var(--u)) var(--heading);
 }
 
-.ui-ring__item[data-rarity="epic"] {
-  --item-color: var(--rarity-epic);
+/* нижняя панель прижата к низу: высота зависит от числа строк */
+.ui-portal__panel--info {
+  bottom: calc(38.7 * var(--u));
+  padding: calc(7.73 * var(--u)) calc(9.67 * var(--u)) calc(9.67 * var(--u));
+  box-shadow: 0 calc(5 * var(--u)) calc(11.6 * var(--u)) rgb(0 0 0 / 65%);
 }
 
-.ui-ring__item:focus-visible {
-  outline: 2px solid var(--color-neon-cyan);
-  outline-offset: 4px;
+.ui-portal__quest {
+  color: var(--color-ink);
+  font: 700 calc(10.63 * var(--u)) / calc(15 * var(--u)) var(--sans);
 }
 
-/* окно с комнатой портала, как у ItemView, только меньше */
-.ui-ring__item-window {
-  position: relative;
+.ui-portal__stats {
+  color: var(--item-color);
+  font: 400 calc(10.63 * var(--u)) / calc(14 * var(--u)) var(--mono);
+  text-shadow: 0 calc(8.7 * var(--u)) calc(14.5 * var(--u)) rgb(0 0 0 / 65%);
+}
+
+/* тег редкости 124×29 наполовину над порталом */
+.ui-portal__tag {
+  position: absolute;
+  left: calc(45 * var(--u));
+  top: calc(-15 * var(--u));
+  box-sizing: border-box;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  inline-size: 152px;
-  block-size: 222px;
-  overflow: hidden;
-  border-radius: 8px;
-  background-color: #0d0b1f;
-  background-position: center;
-  background-size: cover;
+  inline-size: calc(124 * var(--u));
+  block-size: calc(29 * var(--u));
+  border: calc(2 * var(--u)) solid var(--item-color);
+  border-radius: calc(5 * var(--u));
+  background: var(--color-bg);
+  box-shadow: 0 calc(7 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 65%);
+  color: var(--item-color);
+  font: 700 calc(12 * var(--u)) / calc(15 * var(--u)) var(--heading);
+  text-transform: uppercase;
+  translate: 0 var(--lift, 0px);
+  transition:
+    translate 0.2s ease-out,
+    box-shadow 0.2s ease-out;
 }
 
-.ui-ring__item-art {
-  inline-size: 88px;
-  block-size: 88px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  filter: drop-shadow(
-    0 0 12px color-mix(in srgb, var(--item-color) 70%, transparent)
-  );
+/* крупный портал (Inspect): на нижней панели ещё строка «За квест»,
+   она ниже; стекло полупрозрачное и размывает комнату за собой.
+   Где backdrop-filter не поддерживается - плотная заливка (@supports) */
+.ui-portal[data-size="lg"] .ui-portal__panel--info {
+  bottom: calc(20.5 * var(--u));
 }
 
-.ui-ring__item-name {
-  inline-size: 100%;
-  overflow: hidden;
-  padding-top: 8px;
-  color: var(--color-ink);
-  font: 600 12px / 16px var(--heading);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* узкий экран: кольцо меньше (радиус и масштаб сцены) */
-@media (max-width: 960px) {
-  .ui-ring {
-    --ring-radius: 260px;
-  }
-
-  .ui-ring__stage {
-    block-size: 230px;
-    scale: 0.75;
+@supports (backdrop-filter: blur(1px)) {
+  .ui-portal[data-size="lg"] .ui-portal__panel {
+    background: rgb(30 27 58 / 42%);
+    backdrop-filter: blur(calc(3.4 * var(--u)));
   }
 }
 
-/* «уменьшить движение»: кольцо не крутится само, стрелки без плавности */
+/* Hover (Figma: State=Hover): портал поднимается на 4px, свечение
+   ярче, панели и тег «отрываются» от комнаты - тени длиннее,
+   название и тег выше на 4px, нижняя панель на 8px */
+:is(.ui-ring-item, .ui-item-view__portal):is(:hover, :focus-visible)
+  .ui-portal {
+  translate: 0 calc(-4 * var(--u));
+  box-shadow: 0 0 calc(38 * var(--u))
+    color-mix(in srgb, var(--item-color) 70%, transparent);
+}
+
+:is(.ui-ring-item, .ui-item-view__portal):is(:hover, :focus-visible)
+  .ui-portal__panel--name {
+  --lift: calc(-4 * var(--u));
+
+  box-shadow: 0 calc(13 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 65%);
+}
+
+:is(.ui-ring-item, .ui-item-view__portal):is(:hover, :focus-visible)
+  .ui-portal__panel--info {
+  --lift: calc(-8 * var(--u));
+
+  box-shadow: 0 calc(15 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 65%);
+}
+
+:is(.ui-ring-item, .ui-item-view__portal):is(:hover, :focus-visible)
+  .ui-portal__tag {
+  --lift: calc(-4 * var(--u));
+
+  box-shadow: 0 calc(17 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 65%);
+}
+
+/* «уменьшить движение»: предмет не качается, слои не плавают */
 @media (prefers-reduced-motion: reduce) {
-  .ui-ring__spin {
+  .ui-portal__art {
     animation: none;
   }
 
-  .ui-ring__track {
+  .ui-portal,
+  .ui-portal__room,
+  .ui-portal__art,
+  .ui-portal__panel,
+  .ui-portal__tag {
     transition: none;
+  }
+}
+
+/*  InspectPortal  */
+
+/* весь экран: затемнение + размытие (Figma: backdrop 72%, blur 3px) */
+.ui-inspect {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  padding: var(--space-40) var(--space-24);
+  background: rgb(11 10 20 / 72%);
+  backdrop-filter: blur(3px);
+  animation: ui-inspect-fade 0.25s ease-out backwards;
+  transition: opacity 0.25s;
+}
+
+.ui-inspect[data-closing] {
+  opacity: 0;
+}
+
+@keyframes ui-inspect-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* перспектива для наклона портала */
+.ui-inspect__view {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  perspective: 1200px;
+}
+
+/* портал выплывает из глубины: сначала мелкий и полупрозрачный
+   (как кадры Inspect-2/3 с opacity 0.7), комната «углубляется» */
+.ui-inspect__portal {
+  animation: ui-inspect-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.ui-inspect__portal .ui-portal__box {
+  animation: ui-inspect-deepen 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s
+    backwards;
+}
+
+@keyframes ui-inspect-in {
+  from {
+    opacity: 0.7;
+    transform: translateZ(-240px) scale(0.85);
+  }
+}
+
+/* комната «углубляется»: сначала стены сплющены, потом уходят вглубь */
+@keyframes ui-inspect-deepen {
+  from {
+    transform: scaleZ(0.4);
+  }
+}
+
+/* при закрытии портал уходит обратно в глубину */
+.ui-inspect[data-closing] .ui-inspect__portal {
+  transform: translateZ(-160px) scale(0.92);
+  transition: transform 0.25s ease-in;
+}
+
+/* невысокий экран: портал 625px не помещается - уменьшаем его */
+@media (max-height: 900px) {
+  .ui-inspect .ui-portal {
+    --u: 1.6px;
+  }
+}
+
+@media (max-height: 760px) {
+  .ui-inspect .ui-portal {
+    --u: 1.3px;
+  }
+}
+
+/* «Закрыть»: Face 194×76, рамка 3px, пиксельная тень 6px */
+.ui-inspect__close {
+  margin-block-start: var(--space-32);
+  padding: 0 6px 6px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.ui-inspect__close-face {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 194px;
+  padding: 19px 38px;
+  border: 3px solid var(--color-line);
+  background: var(--color-surface-raised);
+  box-shadow: 6px 6px 0 #000;
+  color: var(--color-ink);
+  font: 600 25px / 31px var(--heading);
+  transition:
+    border-color 0.15s,
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+
+.ui-inspect__close:hover .ui-inspect__close-face {
+  border-color: var(--color-neon-cyan);
+}
+
+.ui-inspect__close:active .ui-inspect__close-face {
+  box-shadow: none;
+  transform: translate(6px, 6px);
+}
+
+.ui-inspect__close:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 2px;
+}
+
+/* «уменьшить движение»: только fade, без выплывания и наклона */
+@media (prefers-reduced-motion: reduce) {
+  .ui-inspect__portal,
+  .ui-inspect__portal .ui-portal__box {
+    animation: none;
+  }
+
+  .ui-inspect {
+    animation-duration: 0.15s;
+  }
+
+  .ui-inspect[data-closing] .ui-inspect__portal {
+    transform: none;
   }
 }

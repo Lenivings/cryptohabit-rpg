@@ -2,7 +2,12 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { formatUnits, isAddressEqual } from "viem";
 import { useAccount } from "wagmi";
 import QuestProgressResult from "../components/QuestProgressResult";
-import { AngledBanner, HazardTape, StatusBadge } from "../components/ui";
+import {
+  AngledBanner,
+  CountUp,
+  HazardTape,
+  StatusBadge,
+} from "../components/ui";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
 import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import { useQuest, useQuestRewardAmounts } from "../hooks/useQuests";
@@ -25,6 +30,7 @@ function getProofImageURL(proofURI: string) {
   try {
     const url = new URL(proofURI);
 
+    // расширение берется из пути без параметров ссылки
     return /\.(?:png|jpe?g|webp|gif|avif)$/i.test(url.pathname)
       ? url.href
       : null;
@@ -413,7 +419,8 @@ export default function QuestDetails({
         {/* лента «осторожно»: жёлтая, если дедлайн или голосование прошли
             и квест провален; лавандовая у ничьей */}
         {(showExpiredNotice || isFailed) && (
-          <HazardTape className="quest-details__hazard" />
+          // при провале лента один раз вздрагивает
+          <HazardTape className="quest-details__hazard" shake={isFailed} />
         )}
         {isDraw && <HazardTape className="quest-details__hazard" tone="draw" />}
 
@@ -510,11 +517,22 @@ export default function QuestDetails({
                   <dt>{isFailed ? "В казну гильдии" : "Вернулось"}</dt>
                   {/* при провале списывается ставка из записи квеста, а при успехе возвращается ставка с бонусом */}
                   <dd data-tone={isFailed ? "danger" : "gold"}>
-                    {isFailed
-                      ? `−${stakeLabel}`
-                      : successReturn === undefined
-                        ? "-"
-                        : `+${successReturnLabel}`}
+                    {/* сумма набегает от 0 (CountUp); при провале - красный минус */}
+                    {isFailed ? (
+                      <CountUp
+                        value={Number(formatUnits(quest.stake, 18))}
+                        prefix="−"
+                        suffix=" GOLD"
+                      />
+                    ) : successReturn === undefined ? (
+                      "-"
+                    ) : (
+                      <CountUp
+                        value={Number(formatUnits(successReturn, 18))}
+                        prefix="+"
+                        suffix=" GOLD"
+                      />
+                    )}
                   </dd>
                 </div>
 
