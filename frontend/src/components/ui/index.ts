@@ -1,0 +1,3 @@
+// общие UI-компоненты из Figma (02 Components)
+export { default as Button } from "./Button";
+export type { ButtonProps, ButtonVariant } from "./Button";

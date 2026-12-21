@@ -1,0 +1,157 @@
+/* общие UI-компоненты: Button, StatusBadge, Chip, Field */
+
+/* Button */
+
+/* Face */
+.ui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-block-size: 48px;
+  padding: var(--space-12) var(--space-24);
+  border: 2px solid var(--color-neon-cyan);
+  border-radius: 0;
+  background: var(--color-neon-cyan);
+  box-shadow: var(--shadow-pixel);
+  color: var(--color-on-neon);
+  font: 600 16px / 20px var(--heading);
+  letter-spacing: 0;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-button[data-full-width] {
+  inline-size: 100%;
+}
+
+/* Default */
+
+/* Primary · Default */
+.ui-button[data-variant="primary"] {
+  font-weight: 500;
+}
+
+/* Gold · Default */
+.ui-button[data-variant="gold"] {
+  border-color: var(--color-gold);
+  background: var(--color-gold);
+}
+
+/* Secondary · Default */
+.ui-button[data-variant="secondary"] {
+  border-color: var(--color-line);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+}
+
+/* Danger · Default */
+.ui-button[data-variant="danger"] {
+  border-color: var(--color-danger);
+  background: var(--color-bg);
+  color: var(--color-danger);
+}
+
+/* Hover (только у активной кнопки) */
+
+/* Primary · Hover */
+.ui-button[data-variant="primary"]:hover:not(:disabled) {
+  box-shadow:
+    0 0 24px 4px color-mix(in srgb, var(--color-neon-cyan) 45%, transparent),
+    4px 4px 0 2px #000;
+  font-weight: 600;
+}
+
+/* Gold · Hover */
+.ui-button[data-variant="gold"]:hover:not(:disabled) {
+  border-color: var(--color-neon-cyan);
+}
+
+/* Secondary · Hover и Danger · Hover */
+.ui-button[data-variant="secondary"]:hover:not(:disabled),
+.ui-button[data-variant="danger"]:hover:not(:disabled) {
+  border-color: var(--color-neon-cyan);
+  box-shadow: 4px 4px 0 2px #000;
+}
+
+/* Pressed */
+
+/* кнопка сдвигается на 4px вправо-вниз, вместо тени - тень внутри;
+   рамка возвращается к цвету Default */
+.ui-button[data-variant]:active:not(:disabled) {
+  box-shadow: inset 3px 3px 0 rgb(0 0 0 / 50%);
+  font-weight: 600;
+  transform: translate(4px, 4px);
+}
+
+.ui-button[data-variant="primary"]:active:not(:disabled) {
+  border-color: var(--color-neon-cyan);
+}
+
+.ui-button[data-variant="gold"]:active:not(:disabled) {
+  border-color: var(--color-gold);
+}
+
+.ui-button[data-variant="secondary"]:active:not(:disabled) {
+  border-color: var(--color-line);
+}
+
+.ui-button[data-variant="danger"]:active:not(:disabled) {
+  border-color: var(--color-danger);
+}
+
+/* фокус с клавиатуры */
+
+.ui-button:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 4px;
+}
+
+/* Loading и заблокированная */
+
+/* Primary · Loading */
+.ui-button[data-variant="primary"]:disabled,
+.ui-button[data-variant="primary"][data-loading] {
+  border-color: transparent;
+  background: color-mix(
+    in srgb,
+    var(--color-neon-cyan) 35%,
+    var(--color-surface)
+  );
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.ui-button[data-loading] {
+  cursor: progress;
+}
+
+/* остальные варианты в заблокированном виде просто тусклые */
+.ui-button:not([data-variant="primary"]):disabled {
+  box-shadow: none;
+  opacity: 0.4;
+}
+
+.ui-button:disabled:not([data-loading]) {
+  cursor: not-allowed;
+}
+
+/* квадратик загрузки как в vote-modal · транзакция*/
+.ui-button__spinner {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 1px solid currentColor;
+  border-inline-end: 0;
+}
+
+/* если в системе выключена анимация, кнопка не сдвигается */
+@media (prefers-reduced-motion: reduce) {
+  .ui-button[data-variant]:active:not(:disabled) {
+    transform: none;
+  }
+}
