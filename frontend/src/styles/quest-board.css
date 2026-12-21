@@ -32,72 +32,11 @@
   letter-spacing: 0;
 }
 
-/* оформление основной кнопки по варианту Primary из макета */
-.quest-board__create-button {
-  box-sizing: border-box;
-  min-inline-size: 171px;
-  min-block-size: 48px;
-  padding: var(--space-12) var(--space-24);
-  border: 2px solid var(--color-neon-cyan);
-  border-radius: 0;
-  background: var(--color-neon-cyan);
-  color: var(--color-on-neon);
-  box-shadow: var(--shadow-pixel);
-  font-family: var(--heading);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 20px;
-  letter-spacing: 0;
-  cursor: pointer;
-}
-
-/* обводка кнопки при переходе с клавиатуры */
-.quest-board__create-button:focus-visible {
-  outline: 2px solid var(--color-neon-cyan);
-  outline-offset: 4px;
-}
-
 /* на узком экране заголовок уменьшается, а кнопка может уйти ниже */
 @media (max-width: 760px) {
   .quest-board .quest-board__title {
     font-size: var(--pixel-size-medium);
   }
-}
-
-/* фильтры переносятся на узком экране */
-.quest-board__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-}
-
-/* ширина зависит от текста, высота по макету 36px */
-.quest-board__filter {
-  box-sizing: border-box;
-  min-block-size: 36px;
-  padding: var(--space-6) var(--space-12);
-  border: 2px solid var(--color-line);
-  border-radius: 0;
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-family: var(--heading);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  letter-spacing: 0;
-  cursor: pointer;
-}
-
-/* выбранный фильтр выделяется рамкой и текстом */
-.quest-board__filter[aria-pressed="true"] {
-  border-color: var(--color-neon-cyan);
-  color: var(--color-neon-cyan);
-}
-
-/* внешняя рамка показывает фокус при переходе с клавиатуры */
-.quest-board__filter:focus-visible {
-  outline: 2px solid var(--color-neon-cyan);
-  outline-offset: 2px;
 }
 
 /* на широком экране помещаются три карточки в ряд */
@@ -108,33 +47,8 @@
   gap: var(--space-24);
 }
 
-/* бирюзовый статус используется у активных квестов на доске */
-.quest-board__card .judge-card__badge[data-tone="active"] {
-  color: var(--color-neon-cyan);
-}
-
 .quest-board__card .judge-card__title {
   line-height: 14.5px;
-}
-
-/* ссылка оформляется как кнопка из макета */
-.quest-board__card .judge-card__button {
-  display: grid;
-  place-items: center;
-  padding-inline: var(--space-24);
-  text-align: center;
-  text-decoration: none;
-}
-
-.quest-board__card .judge-card__button[data-variant="secondary"] {
-  border-color: var(--color-line);
-  background: var(--color-surface-raised);
-  color: var(--color-ink);
-}
-
-.quest-board__card .judge-card__button:focus-visible {
-  outline: 2px solid var(--color-neon-cyan);
-  outline-offset: 3px;
 }
 
 .quest-board__card .judge-card__note {
