@@ -192,3 +192,54 @@
   border-style: dashed;
   color: var(--color-status-draw);
 }
+
+/* Chip */
+
+.ui-chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+/* сам input невидим, но остаётся в форме и ловит фокус */
+.ui-chip__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.ui-chip__face {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding: var(--space-6) var(--space-12);
+  border: 2px solid var(--color-line);
+  color: var(--color-ink-muted);
+  font: 600 13px / 20px var(--heading);
+  letter-spacing: 0.02em;
+  transition:
+    border-color 120ms,
+    color 120ms;
+}
+
+.ui-chip:hover .ui-chip__face {
+  color: var(--color-ink);
+}
+
+.ui-chip__input:checked + .ui-chip__face {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-neon-cyan);
+}
+
+.ui-chip__input:focus-visible + .ui-chip__face {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 3px;
+}
+
+.ui-chip__input:disabled + .ui-chip__face {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
