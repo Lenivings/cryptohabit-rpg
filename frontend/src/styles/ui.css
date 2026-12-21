@@ -155,3 +155,40 @@
     transform: none;
   }
 }
+
+/* StatusBadge */
+
+.ui-badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-4) var(--space-8);
+  border: 2px solid currentColor;
+  color: var(--color-ink-muted);
+  font: 700 12px / 14.5px var(--heading);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ui-badge[data-tone="active"] {
+  color: var(--color-neon-cyan);
+}
+
+.ui-badge[data-tone="voting"] {
+  color: var(--color-neon-magenta);
+}
+
+.ui-badge[data-tone="completed"] {
+  color: var(--color-acid);
+}
+
+.ui-badge[data-tone="failed"] {
+  color: var(--color-danger);
+}
+
+/* ничья: нейтральный лавандовый и пунктир, без hazard */
+.ui-badge[data-tone="draw"] {
+  border-style: dashed;
+  color: var(--color-status-draw);
+}
