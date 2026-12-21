@@ -46,13 +46,19 @@ export function useFinalizeQuest() {
         throw new Error("Этот квест сейчас нельзя завершить.");
       }
 
+      // просрочка без пруфа дает провал, а голосование без большинства - ничью
+      const nextStatus =
+        entry.quest.status === questStatuses.Active
+          ? questStatuses.Failed
+          : questStatuses.Expired;
+
       // итоговый статус сохраняется в общем кеше
       queryClient.setQueryData<QuestWithVotingDeadline[]>(queryKey, (quests) =>
         quests?.map((item) =>
           item.id === questId
             ? {
                 ...item,
-                quest: { ...item.quest, status: questStatuses.Failed },
+                quest: { ...item.quest, status: nextStatus },
               }
             : item,
         ),

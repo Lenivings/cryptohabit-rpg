@@ -27,4 +27,10 @@ contract MockQuestManager {
     function penalizePlayer(address player) external {
         guildRewards.penalizePlayer(player);
     }
+
+    ///@notice Имитирует штраф судье за отсутствие голоса.
+    ///@param judge Адрес судьи.
+    function penalizeJudge(address judge) external {
+        guildRewards.penalizeJudge(judge);
+    }
 }

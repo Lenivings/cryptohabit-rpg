@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import { formatUnits } from "viem";
+import { formatUnits, parseUnits } from "viem";
 import { questCategoryLabels, questStatuses } from "../types/quest";
 import VoteDialog from "../components/VoteDialog";
 import { useQuests, type QuestWithVotingDeadline } from "../hooks/useQuests";
@@ -26,12 +26,22 @@ function getCurrentTime() {
   return BigInt(Math.floor(Date.now() / 1000));
 }
 
+// награда считается от ставки в минимальных единицах GOLD
+function getJudgeReward(stake: bigint) {
+  // судья получает 10 процентов ставки, но не меньше 3 GOLD
+  const reward = stake / 10n;
+  const minReward = parseUnits("3", 18);
+
+  return reward < minReward ? minReward : reward;
+}
+
 // статус определяет подпись и цвет плашки на карточке
 const judgeCardStatuses = {
   [questStatuses.Active]: { label: "Активен", tone: "active" },
   [questStatuses.ProofSubmitted]: { label: "Голосование", tone: "voting" },
   [questStatuses.Completed]: { label: "Выполнен", tone: "completed" },
   [questStatuses.Failed]: { label: "Провален", tone: "failed" },
+  [questStatuses.Expired]: { label: "Ничья", tone: "draw" },
 } as const;
 
 function JudgingQuest({
@@ -211,21 +221,32 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
   // статистика считается по всем назначенным квестам до применения фильтра
   const votedQuests = judgingQuests.filter(({ hasVoted }) => hasVoted);
 
-  const votesWithMajority = votedQuests.filter(({ quest, judgeVote }) => {
+  // из поданных голосов отбираются совпадения с большинством в закрытых квестах
+  const questsWithMajority = votedQuests.filter(({ quest, judgeVote }) => {
     const isClosed =
       quest.status === questStatuses.Completed ||
       quest.status === questStatuses.Failed;
 
-    // совпадение учитывается после закрытия квеста
+    // открытое голосование еще не учитывается в статистике большинства
     if (!isClosed) return false;
 
+    // для большинства нужно больше половины голосов назначенных судей
     const majority = BigInt(Math.floor(quest.judges.length / 2) + 1);
 
     return (
       (judgeVote === "for" && quest.votesFor >= majority) ||
       (judgeVote === "against" && quest.votesAgainst >= majority)
     );
-  }).length;
+  });
+
+  // один список используется для числа совпадений и суммы наград
+  const votesWithMajority = questsWithMajority.length;
+
+  // в сумму входят награды только за квесты, где голос совпал с большинством
+  const earnedGold = questsWithMajority.reduce(
+    (total, { quest }) => total + getJudgeReward(quest.stake),
+    0n,
+  );
 
   // в ожидании остаются открытые квесты без голоса текущего судьи
   const waitingQuests = judgingQuests.filter(
@@ -240,6 +261,7 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
     ({ quest, votingDeadline }) =>
       quest.status === questStatuses.Completed ||
       quest.status === questStatuses.Failed ||
+      quest.status === questStatuses.Expired ||
       (quest.status === questStatuses.ProofSubmitted && now >= votingDeadline),
   );
 
@@ -275,7 +297,7 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
       <dl className="judge-panel__stats">
         <div className="judge-panel__stat">
           <dt>Заработано</dt>
-          <dd data-tone="gold">0 GOLD</dd>
+          <dd data-tone="gold">{formatUnits(earnedGold, 18)} GOLD</dd>
         </div>
 
         <div className="judge-panel__stat">
@@ -339,7 +361,8 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
           {filter === "waiting" && (
             <p className="judge-panel__empty-text">
               Когда игрок выберет тебя судьёй и отправит пруф, квест появится
-              здесь.
+              здесь. Судьи, которые голосуют с большинством, получают 10%
+              ставки.
             </p>
           )}
 
@@ -370,6 +393,10 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
         <VoteDialog
           key={`${scope}:${activeQuest.id}`}
           entry={activeQuest}
+          judgeRewardGold={formatUnits(
+            getJudgeReward(activeQuest.quest.stake),
+            18,
+          )}
           now={now}
           hasVoted={activeQuest.hasVoted}
           onClose={() => setActiveVote(null)}

@@ -392,3 +392,8 @@ a.vote-dialog__proof-url {
 .vote-dialog[data-state="rejected"] .vote-dialog__status-title {
   color: var(--color-danger);
 }
+
+/* сумма награды выделяется золотым цветом в результате голосования */
+.vote-dialog__reward {
+  color: var(--color-gold);
+}

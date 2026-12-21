@@ -1,41 +1,140 @@
-import CreateQuestForm from "../components/CreateQuestForm";
+import { useEffect, useState } from "react";
 import QuestCard from "../components/QuestCard";
 import { useQuests } from "../hooks/useQuests";
-import { useStats } from "../hooks/useStats";
+import { questStatuses, type QuestStatus } from "../types/quest";
+import "../styles/quest-board.css";
+
+type QuestFilter = {
+  label: string;
+  statuses: readonly QuestStatus[];
+};
+
+// пустой список статусов показывает все квесты
+const allQuestsFilter: QuestFilter = { label: "Все", statuses: [] };
+
+const questFilters: readonly QuestFilter[] = [
+  allQuestsFilter,
+  { label: "Активные", statuses: [questStatuses.Active] },
+  { label: "Голосование", statuses: [questStatuses.ProofSubmitted] },
+  {
+    label: "Завершённые",
+    // сюда входят выполненные и проваленные квесты
+    statuses: [questStatuses.Completed, questStatuses.Failed],
+  },
+];
+
+// время в карточках сравнивается с дедлайном в секундах
+function getCurrentTime() {
+  return BigInt(Math.floor(Date.now() / 1000));
+}
 
 export default function QuestBoard() {
-  // доска получает квесты и статистику подключенного игрока
+  // на доске выводятся квесты подключенного игрока
   const { data: quests = [], isPending, isError } = useQuests("player");
-  const { data: stats } = useStats();
+
+  // при открытии доски выбран фильтр «Все»
+  const [selectedFilter, setSelectedFilter] = useState(allQuestsFilter);
+  const [now, setNow] = useState(getCurrentTime);
+
+  // по истечении дедлайна карточка предлагает открыть квест
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(getCurrentTime()), 1000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // фильтр меняет только список на экране
+  const visibleQuests =
+    selectedFilter.statuses.length === 0
+      ? quests
+      : quests.filter(({ quest }) =>
+          selectedFilter.statuses.includes(quest.status),
+        );
+
+  // пустые состояния определяются после успешной загрузки
+  const isLoaded = !isPending && !isError;
+  const showEmptyBoard = isLoaded && quests.length === 0;
+  const showEmptyFilter =
+    isLoaded && quests.length > 0 && visibleQuests.length === 0;
+
+  // обе кнопки открывают отдельный экран создания квеста
+  function openCreateQuest() {
+    window.location.hash = "quest/new";
+  }
 
   return (
-    <section>
-      <h1>Доска квестов</h1>
+    <section className="quest-board">
+      <div className="quest-board__title-row">
+        <h1 className="quest-board__title">Доска квестов</h1>
+        <button
+          className="quest-board__create-button"
+          type="button"
+          onClick={openCreateQuest}
+        >
+          + Новый квест
+        </button>
+      </div>
 
-      {stats && (
-        <p>
-          Опыт: {stats.xp.toString()} XP, уровень: {stats.level.toString()},
-          здоровье: {stats.hp.toString()} HP
-        </p>
-      )}
+      <div
+        className="quest-board__filters"
+        role="group"
+        aria-label="Фильтр квестов по статусу"
+      >
+        {questFilters.map((filter) => (
+          <button
+            key={filter.label}
+            className="quest-board__filter"
+            type="button"
+            aria-pressed={filter === selectedFilter}
+            onClick={() => setSelectedFilter(filter)}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
 
-      <CreateQuestForm />
-
-      {/* сообщение о пустой доске показывается после успешной загрузки */}
       {isPending && <p>Загружаем квесты...</p>}
       {isError && <p>Не удалось загрузить квесты.</p>}
-      {!isPending && !isError && quests.length === 0 && (
-        <p>У тебя пока нет квестов.</p>
+
+      {(showEmptyBoard || showEmptyFilter) && (
+        <div className="judge-panel__empty">
+          <span className="judge-panel__empty-icon" aria-hidden="true">
+            ?
+          </span>
+
+          <h2 className="judge-panel__empty-title">
+            {showEmptyBoard
+              ? "У тебя пока нет квестов :<"
+              : "Квестов с таким статусом пока нет :<"}
+          </h2>
+
+          {showEmptyBoard && (
+            <p className="judge-panel__empty-text">
+              Выбери цель, задай дедлайн и назначь судей.
+            </p>
+          )}
+
+          <button
+            className="judge-panel__empty-button"
+            type="button"
+            onClick={
+              showEmptyBoard
+                ? openCreateQuest
+                : () => setSelectedFilter(allQuestsFilter)
+            }
+          >
+            {showEmptyBoard ? "Создать квест" : "Показать все квесты"}
+          </button>
+        </div>
       )}
 
-      {quests.map(({ id, quest }) => (
-        <QuestCard key={id.toString()} quest={quest}>
-          {/* id в ссылке определяет, какой квест откроется */}
-          <p>
-            <a href={`#quest/${id}`}>Открыть квест</a>
-          </p>
-        </QuestCard>
-      ))}
+      {visibleQuests.length > 0 && (
+        <div className="quest-board__grid">
+          {visibleQuests.map(({ id, quest }) => (
+            <QuestCard key={id.toString()} id={id} quest={quest} now={now} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
