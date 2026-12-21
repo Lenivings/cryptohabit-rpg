@@ -15,6 +15,7 @@ import {
   guildRewardsAbi,
 } from "../config/contracts";
 import { useCreateQuest } from "../hooks/useCreateQuest";
+import { Button, Chip, Field } from "./ui";
 import { questCategories, questCategoryLabels } from "../types/quest";
 
 // GOLD хранится в минимальных единицах с 18 знаками после запятой
@@ -304,228 +305,199 @@ export default function CreateQuestForm() {
         {/* поля блокируются, пока идет подтверждение или ожидание блока */}
         <fieldset disabled={isPending}>
           <div className="create-quest__field">
-            <label className="create-quest__label" htmlFor="quest-name">
-              Название привычки
-            </label>
-
-            <input
-              className="create-quest__input"
+            {/* Field сам рисует подпись, рамку и подсказку; name нужен форме */}
+            <Field
+              label="Название привычки"
               id="quest-name"
               name="description"
               maxLength={60}
-              aria-describedby="quest-name-hint"
+              hint="Коротко и проверяемо. До 60 символов."
               required
             />
 
-            <p className="create-quest__hint" id="quest-name-hint">
-              Коротко и проверяемо. До 60 символов.
-            </p>
-          </div>
-
-          <div className="create-quest__field">
-            <label className="create-quest__label" htmlFor="quest-proof-plan">
-              Как докажешь
-            </label>
-
-            <textarea
-              className="create-quest__proof-plan"
+            {/* multiline превращает поле в многострочное */}
+            <Field
+              label="Как докажешь"
               id="quest-proof-plan"
               name="proofPlan"
               placeholder="Фото страниц с датой, ссылка на заметки…"
+              multiline
             />
-          </div>
 
-          <div className="create-quest__field">
-            <span className="create-quest__label" id="quest-category-label">
-              Сфера
-            </span>
+            <div className="create-quest__field">
+              <span className="create-quest__label" id="quest-category-label">
+                Сфера
+              </span>
 
-            <div
-              className="create-quest__chips"
-              role="radiogroup"
-              aria-labelledby="quest-category-label"
-              aria-describedby="quest-category-hint"
-            >
-              {categoryOptions.map((category) => (
-                <label className="create-quest__option" key={category}>
-                  <input
-                    type="radio"
+              <div
+                className="create-quest__chips"
+                role="radiogroup"
+                aria-labelledby="quest-category-label"
+                aria-describedby="quest-category-hint"
+              >
+                {/* один чип на каждую сферу, все с name="category" */}
+                {categoryOptions.map((category) => (
+                  <Chip
+                    key={category}
                     name="category"
                     value={category}
                     required
-                  />
-                  <span>{questCategoryLabels[category]}</span>
-                </label>
-              ))}
-            </div>
-
-            <p className="create-quest__hint" id="quest-category-hint">
-              От сферы зависит, какой предмет может выпасть.
-            </p>
-          </div>
-
-          <div className="create-quest__row">
-            <div className="create-quest__field">
-              <label className="create-quest__label" htmlFor="quest-stake">
-                Ставка
-              </label>
-
-              <div className="create-quest__box">
-                <input
-                  className="create-quest__input"
-                  id="quest-stake"
-                  name="stake"
-                  inputMode="decimal"
-                  defaultValue={defaultStake}
-                  aria-describedby="quest-stake-hint"
-                  required
-                />
-                <span className="create-quest__gold">GOLD</span>
+                  >
+                    {questCategoryLabels[category]}
+                  </Chip>
+                ))}
               </div>
 
-              <div id="quest-stake-hint">
-                <p className="create-quest__hint">
-                  Минимум 30 GOLD, максимум 60 000 GOLD
-                </p>
-                {goldBalance !== undefined && (
-                  <p className="create-quest__balance">
-                    На кошельке {formatGold(goldBalance)}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="create-quest__field">
-              <label className="create-quest__label" htmlFor="quest-deadline">
-                Дедлайн
-              </label>
-
-              <div className="create-quest__box">
-                <input
-                  className="create-quest__input"
-                  id="quest-deadline"
-                  name="deadline"
-                  type="datetime-local"
-                  aria-describedby="quest-deadline-hint"
-                  required
-                />
-              </div>
-
-              <p className="create-quest__hint" id="quest-deadline-hint">
-                Потом 2 дня на голосование судей.
+              <p className="create-quest__hint" id="quest-category-hint">
+                От сферы зависит, какой предмет может выпасть.
               </p>
             </div>
-          </div>
 
-          <div className="create-quest__judges">
-            <span className="create-quest__label" id="quest-judges-label">
-              Судьи
-            </span>
+            {/* приписка GOLD стоит внутри рамки поля через suffix */}
+            <Field
+              label="Ставка"
+              id="quest-stake"
+              name="stake"
+              inputMode="decimal"
+              defaultValue={defaultStake}
+              suffix={<span className="create-quest__gold">GOLD</span>}
+              hint={
+                <>
+                  <p>Минимум 30 GOLD, максимум 60 000 GOLD</p>
+                  {goldBalance !== undefined && (
+                    <p>На кошельке {formatGold(goldBalance)}</p>
+                  )}
+                </>
+              }
+              mono
+              required
+            />
 
-            <div
-              className="create-quest__segments"
-              role="radiogroup"
-              aria-labelledby="quest-judges-label"
-            >
-              {judgeCounts.map((count) => (
-                <label className="create-quest__option" key={count}>
-                  <input
-                    type="radio"
-                    name="judgeCount"
-                    value={count}
-                    defaultChecked={count === judgeCounts[0]}
-                  />
-                  <span>{count}</span>
-                </label>
-              ))}
-            </div>
+            <Field
+              label="Дедлайн"
+              id="quest-deadline"
+              name="deadline"
+              type="datetime-local"
+              hint="Потом 2 дня на голосование судей."
+              mono
+              required
+            />
 
-            <div className="create-quest__judge-list">
-              {judgePositions.map((_, index) => {
-                const isVisible = index < judgeCount;
-                const judge = (draft.judges[index] ?? "").toLowerCase();
-                const level = judgeLevels.get(judge);
-                const isLowLevel = level !== undefined && level < minJudgeLevel;
-                const isOwnAddress = judge === address?.toLowerCase();
-                const isDuplicate =
-                  draft.judges.filter((value) => value.toLowerCase() === judge)
-                    .length > 1;
-                const isEligible =
-                  level !== undefined &&
-                  level >= minJudgeLevel &&
-                  !isOwnAddress &&
-                  !isDuplicate;
-                const errorId = `quest-judge-error-${index + 1}`;
+            <div className="create-quest__judges">
+              <span className="create-quest__label" id="quest-judges-label">
+                Судьи
+              </span>
 
-                return (
-                  <div
-                    className="create-quest__judge"
-                    key={index}
-                    hidden={!isVisible}
-                  >
-                    <span aria-hidden="true">{index + 1}.</span>
+              <div
+                className="create-quest__segments"
+                role="radiogroup"
+                aria-labelledby="quest-judges-label"
+              >
+                {judgeCounts.map((count) => (
+                  <label className="create-quest__option" key={count}>
+                    <input
+                      type="radio"
+                      name="judgeCount"
+                      value={count}
+                      defaultChecked={count === judgeCounts[0]}
+                    />
+                    <span>{count}</span>
+                  </label>
+                ))}
+              </div>
 
-                    <div className="create-quest__box" data-error={isLowLevel}>
-                      <input
-                        className="create-quest__input"
+              <div className="create-quest__judge-list">
+                {judgePositions.map((_, index) => {
+                  const isVisible = index < judgeCount;
+                  const judge = (draft.judges[index] ?? "").toLowerCase();
+                  const level = judgeLevels.get(judge);
+                  const isLowLevel =
+                    level !== undefined && level < minJudgeLevel;
+                  const isOwnAddress = judge === address?.toLowerCase();
+                  const isDuplicate =
+                    draft.judges.filter(
+                      (value) => value.toLowerCase() === judge,
+                    ).length > 1;
+                  const isEligible =
+                    level !== undefined &&
+                    level >= minJudgeLevel &&
+                    !isOwnAddress &&
+                    !isDuplicate;
+                  const errorId = `quest-judge-error-${index + 1}`;
+
+                  return (
+                    <div
+                      className="create-quest__judge"
+                      key={index}
+                      hidden={!isVisible}
+                    >
+                      <span aria-hidden="true">{index + 1}.</span>
+
+                      {/* подпись спрятана (видна только диктору), справа -
+                        ошибка уровня или галочка «судья подходит» */}
+                      <Field
+                        label={`Адрес судьи ${index + 1}`}
+                        hideLabel
                         name="judges"
-                        aria-label={`Адрес судьи ${index + 1}`}
                         aria-describedby={
                           isLowLevel
                             ? `quest-judges-hint ${errorId}`
                             : "quest-judges-hint"
                         }
-                        aria-invalid={isLowLevel || undefined}
+                        invalid={isLowLevel}
                         placeholder="0x… адрес судьи"
                         disabled={!isVisible}
+                        mono
                         required
+                        suffix={
+                          isLowLevel ? (
+                            <span
+                              className="create-quest__judge-error"
+                              id={errorId}
+                            >
+                              Ур.{String(level)} · нужен 2+
+                            </span>
+                          ) : isEligible ? (
+                            <span className="create-quest__judge-check">
+                              <span aria-hidden="true">✓</span>
+                              <span className="create-quest__sr-only">
+                                Судья подходит
+                              </span>
+                            </span>
+                          ) : undefined
+                        }
                       />
-                      {isLowLevel && (
-                        <span
-                          className="create-quest__judge-error"
-                          id={errorId}
-                        >
-                          Ур.{String(level)} · нужен 2+
-                        </span>
-                      )}
-                      {isEligible && (
-                        <span className="create-quest__judge-check">
-                          <span aria-hidden="true">✓</span>
-                          <span className="create-quest__sr-only">
-                            Судья подходит
-                          </span>
-                        </span>
-                      )}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              {hasLowLevelJudge && (
+                <p className="create-quest__judges-warning" role="status">
+                  Судья должен быть не ниже 2-го уровня. Замени{" "}
+                  {lowLevelJudgePosition} судью
+                </p>
+              )}
+
+              <p className="create-quest__judges-hint" id="quest-judges-hint">
+                Адреса разные, себя добавить нельзя.
+              </p>
             </div>
 
-            {hasLowLevelJudge && (
-              <p className="create-quest__judges-warning" role="status">
-                Судья должен быть не ниже 2-го уровня. Замени{" "}
-                {lowLevelJudgePosition} судью
-              </p>
-            )}
+            <div className="create-quest__actions">
+              <Button href="#list" variant="secondary">
+                Отмена
+              </Button>
 
-            <p className="create-quest__judges-hint" id="quest-judges-hint">
-              Адреса разные, себя добавить нельзя.
-            </p>
-          </div>
-
-          <div className="create-quest__actions">
-            <a className="create-quest__cancel" href="#list">
-              Отмена
-            </a>
-
-            <button
-              className="create-quest__submit"
-              type="submit"
-              disabled={hasLowLevelJudge}
-            >
-              {submitLabel}
-            </button>
+              {/* пока идёт транзакция, кнопка показывает загрузку */}
+              <Button
+                type="submit"
+                disabled={hasLowLevelJudge}
+                loading={isPending}
+              >
+                {submitLabel}
+              </Button>
+            </div>
           </div>
         </fieldset>
 
