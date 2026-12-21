@@ -435,3 +435,19 @@
   font-size: 15px;
   line-height: 19px;
 }
+
+/* HazardTape */
+
+/* плитка повторяется по горизонтали на всю ширину блока */
+.ui-hazard {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 14px;
+  background: url("/assets/bg/hazard-tile.png") repeat-x left center;
+}
+
+/* ничья: лавандовая плитка */
+.ui-hazard[data-tone="draw"] {
+  border-block: 2px solid var(--color-status-draw);
+  background: url("/assets/bg/stripe-tile-draw.png") repeat;
+}
