@@ -353,3 +353,85 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* AngledBanner */
+
+.ui-banner {
+  --banner-bg: var(--color-neon-magenta);
+  --banner-shadow: var(--color-neon-cyan);
+  --banner-skew: 10px;
+  --banner-offset: 6px;
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-24);
+  color: var(--color-on-neon);
+  font: 600 22px / 28px var(--heading);
+  white-space: nowrap;
+}
+
+/* плашка (::after) и тень (::before) - одинаковые параллелограммы */
+.ui-banner::before,
+.ui-banner::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--banner-skew) * -1) 0 0;
+  clip-path: polygon(
+    var(--banner-skew) 0,
+    100% 0,
+    calc(100% - var(--banner-skew)) 100%,
+    0 100%
+  );
+  content: "";
+}
+
+.ui-banner::before {
+  background: var(--banner-shadow);
+  transform: translate(var(--banner-offset), var(--banner-offset));
+}
+
+.ui-banner::after {
+  background: var(--banner-bg);
+}
+
+/* цвета плашки и тени */
+.ui-banner[data-tone="gold"] {
+  --banner-bg: var(--color-gold);
+}
+
+.ui-banner[data-tone="danger"] {
+  --banner-bg: var(--color-danger);
+  --banner-shadow: #000;
+}
+
+/* ничья: лавандовая плашка, тень цвета линий, текст жирнее */
+.ui-banner[data-tone="draw"] {
+  --banner-bg: var(--color-status-draw);
+  --banner-shadow: var(--color-line);
+
+  font-weight: 700;
+}
+
+/* баннеры уровня в профиле */
+.ui-banner[data-size="md"] {
+  --banner-skew: 8px;
+  --banner-offset: 5px;
+
+  padding: 7px 20px;
+  font-size: 18px;
+  line-height: 23px;
+}
+
+/* «Новый предмет» рядом с предметом */
+.ui-banner[data-size="sm"] {
+  --banner-skew: 6px;
+  --banner-offset: 4px;
+
+  padding: 5px 16px;
+  font-size: 15px;
+  line-height: 19px;
+}

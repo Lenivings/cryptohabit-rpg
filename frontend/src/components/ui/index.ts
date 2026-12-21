@@ -1,4 +1,6 @@
 // общие UI-компоненты из Figma (02 Components)
+export { default as AngledBanner } from "./AngledBanner";
+export type { AngledBannerSize, AngledBannerTone } from "./AngledBanner";
 export { default as Button } from "./Button";
 export type { ButtonProps, ButtonVariant } from "./Button";
 export { default as Chip } from "./Chip";
