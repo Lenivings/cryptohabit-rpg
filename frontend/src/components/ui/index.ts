@@ -9,3 +9,4 @@ export type { FieldProps } from "./Field";
 export { default as HazardTape } from "./HazardTape";
 export type { HazardTapeTone } from "./HazardTape";
 export { default as StatusBadge } from "./StatusBadge"; 
+export { default as SealedFlip } from "./SealedFlip";

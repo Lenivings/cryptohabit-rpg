@@ -451,3 +451,158 @@
   border-block: 2px solid var(--color-status-draw);
   background: url("/assets/bg/stripe-tile-draw.png") repeat;
 }
+
+/* SealedFlip */
+
+/* сама кнопка: без своего фона */
+.ui-sealed {
+  display: inline-block;
+  inline-size: 176px;
+  block-size: 275px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  perspective: 900px;
+}
+
+/* обе стороны крутятся вместе; 3D сохраняется */
+.ui-sealed__inner {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.4, 0.1, 0.2, 1);
+}
+
+.ui-sealed[data-flipped] .ui-sealed__inner {
+  transform: rotateY(180deg);
+}
+
+/* стороны лежат друг на друге, задняя сторона каждой не видна */
+.ui-sealed__face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--color-line);
+  border-radius: 14px;
+  backface-visibility: hidden;
+}
+
+/* лицо: градиент, тонкая внутренняя рамка */
+.ui-sealed__face--front {
+  align-items: center;
+  padding: 9px;
+  background: linear-gradient(
+    346.42deg,
+    var(--color-surface-raised) 4.44%,
+    var(--color-bg) 95.56%
+  );
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+}
+
+/* оборот: уже повёрнут на 180°, поэтому после поворота карты смотрит на нас */
+.ui-sealed__face--back {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  background: var(--color-surface);
+  transform: rotateY(180deg);
+}
+
+/* окно с полосатой плиткой и тенью внутрь */
+.ui-sealed__window {
+  position: relative;
+  flex-shrink: 0;
+  inline-size: 152px;
+  block-size: 222px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: url("/assets/bg/stripe-tile.png") repeat;
+  box-shadow:
+    inset 0 0 0 1px var(--color-line),
+    inset 0 0 26px 8px #000;
+}
+
+/* пол-сетка: голубые линии, наклонённые в перспективу */
+.ui-sealed__floor {
+  position: absolute;
+  left: -112px;
+  top: 131px;
+  inline-size: 366px;
+  block-size: 120px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(61 245 255 / 45%) 0 1px,
+      transparent 1px 18px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgb(61 245 255 / 45%) 0 1px,
+      transparent 1px 14px
+    );
+  transform: perspective(90px) rotateX(50deg);
+  transform-origin: top center;
+}
+
+/* тёмный градиент сверху окна */
+.ui-sealed__shade {
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  inline-size: 166px;
+  block-size: 181px;
+  background: linear-gradient(180deg, rgb(7 6 15 / 69%), rgb(7 6 15 / 0%));
+}
+
+/* большой «?»: голубой с маджента-тенью */
+.ui-sealed__mark {
+  position: absolute;
+  inset-inline: 0;
+  top: 91px;
+  color: var(--color-neon-cyan);
+  font: 400 56px / 40px var(--pixel);
+  text-align: center;
+  text-shadow: 4px 4px 0 var(--color-neon-magenta);
+}
+
+.ui-sealed__label {
+  padding-top: 8px;
+  color: var(--color-ink-muted);
+  font: 400 12px / 16px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ui-sealed__mark-small {
+  color: var(--color-ink);
+  font: 400 24px / 40px var(--pixel);
+}
+
+.ui-sealed__hint {
+  inline-size: 160px;
+  color: var(--color-ink-muted);
+  font: 400 12px / 14px var(--sans);
+  text-align: center;
+}
+
+/* фокус с клавиатуры: голубая обводка вокруг карты */
+.ui-sealed:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+
+/* при «уменьшить движение» карта меняет сторону без поворота */
+@media (prefers-reduced-motion: reduce) {
+  .ui-sealed__inner {
+    transition: none;
+  }
+}
+
