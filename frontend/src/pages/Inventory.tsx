@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { InventoryRing, ItemView, type ItemData } from "../components/ui";
+import { itemIds, useOwnedItems } from "../hooks/useOwnedItems";
 import "../styles/inventory.css";
 
 // для каждого фильтра задаются ключ и подпись
@@ -12,19 +14,25 @@ const inventoryFilters = [
 // допустимые значения берутся из списка фильтров
 type InventoryFilter = (typeof inventoryFilters)[number]["id"];
 
-// значение all используется только для фильтра
-type ItemRarity = Exclude<InventoryFilter, "all">;
-
-// до подключения данных список открытых предметов пуст
-const openedItems: { rarity: ItemRarity }[] = [];
-
-// номера ячеек используются для ключей и доступных подписей
-const collectionSlots = Array.from({ length: 20 }, (_, index) => index + 1);
-
 export default function Inventory() {
   // при открытии страницы выбран фильтр «Все»
   const [activeFilter, setActiveFilter] = useState<InventoryFilter>("all");
+
+  // открытые предметы и их количество читаются из GuildRewards
+  const { owned: openedItems, counts } = useOwnedItems();
   const openedCount = openedItems.length;
+
+  // предмет, открытый в крупном просмотре (ItemView); null - окно закрыто
+  const [viewed, setViewed] = useState<ItemData | null>(null);
+  const viewedIndex = viewed
+    ? openedItems.findIndex((item) => item.id === viewed.id)
+    : -1;
+
+  // ячейки колец: у открытого предмета есть данные, у закрытого только id
+  const slots = itemIds.map((id) => ({
+    id,
+    item: openedItems.find((item) => item.id === id),
+  }));
 
   return (
     <section className="inventory">
@@ -64,8 +72,10 @@ export default function Inventory() {
         })}
       </div>
 
+      {/* двойное кольцо: закрытые карты переворачиваются по клику,
+          открытые предметы открывают крупный просмотр */}
       <div className="inventory__ring">
-        <p className="inventory__ring-empty">Пока нет открытых предметов.</p>
+        <InventoryRing slots={slots} onOpen={setViewed} />
       </div>
 
       <section
@@ -76,30 +86,74 @@ export default function Inventory() {
           <h2 id="inventory-collection-title">Коллекция</h2>
 
           <span className="inventory__collection-count">
-            {openedCount} / {collectionSlots.length}
+            {openedCount} / {itemIds.length}
           </span>
         </div>
 
         <ul className="inventory__collection-grid" role="list">
-          {collectionSlots.map((slot) => (
-            <li
-              key={slot}
-              className="inventory__collection-item"
-              aria-label={`Ячейка ${slot}. Предмет закрыт`}
-            >
-              <span className="inventory__collection-card" aria-hidden="true">
-                ?
-              </span>
-              <span
-                className="inventory__collection-caption"
-                aria-hidden="true"
+          {slots.map(({ id, item }) =>
+            item ? (
+              // открытый предмет: картинка в рамке редкости, клик - просмотр
+              <li key={id} className="inventory__collection-item">
+                <button
+                  type="button"
+                  className="inventory__collection-card"
+                  data-rarity={item.rarity}
+                  aria-label={`${item.name}: открыть просмотр`}
+                  onClick={() => setViewed(item)}
+                >
+                  <img src={item.image} alt="" />
+                </button>
+                <span className="inventory__collection-caption" data-opened>
+                  {item.name}
+                </span>
+              </li>
+            ) : (
+              <li
+                key={id}
+                className="inventory__collection-item"
+                aria-label={`Ячейка ${id}. Предмет закрыт`}
               >
-                ???
-              </span>
-            </li>
-          ))}
+                <span className="inventory__collection-card" aria-hidden="true">
+                  ?
+                </span>
+                <span
+                  className="inventory__collection-caption"
+                  aria-hidden="true"
+                >
+                  ???
+                </span>
+              </li>
+            ),
+          )}
         </ul>
       </section>
+
+      {/* крупный просмотр поверх страницы; клик по фону закрывает */}
+      {viewed && (
+        <div
+          className="inventory__overlay"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setViewed(null);
+          }}
+        >
+          <ItemView
+            item={viewed}
+            count={Number(counts.get(viewed.id) ?? 0n)}
+            onClose={() => setViewed(null)}
+            onPrev={
+              viewedIndex > 0
+                ? () => setViewed(openedItems[viewedIndex - 1])
+                : undefined
+            }
+            onNext={
+              viewedIndex < openedItems.length - 1
+                ? () => setViewed(openedItems[viewedIndex + 1])
+                : undefined
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

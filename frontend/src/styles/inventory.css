@@ -14,7 +14,7 @@
   line-height: 1.25;
 }
 
-/* счетчик и подсказка о закрытых картах */
+/* счётчик и подсказка о закрытых картах */
 .inventory__summary {
   margin: 0;
   color: var(--color-ink-muted);
@@ -53,25 +53,15 @@
   outline-offset: 3px;
 }
 
-/* место под кольцо сохраняет пропорции макета */
+/* панель под двойное кольцо (InventoryRing); overflow прячет
+   края колец на узком экране */
 .inventory__ring {
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1128 / 650;
-  min-height: 220px;
+  overflow: hidden;
   padding: var(--space-24);
   border: 2px solid var(--color-line);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
-}
-
-/* сообщение пустого инвентаря ставится по центру панели */
-.inventory__ring-empty {
-  margin: 0;
-  color: var(--color-ink-muted);
-  font: 400 15px / 1.5 var(--sans);
-  text-align: center;
 }
 
 /* между заголовком и сеткой оставляется отступ */
@@ -115,7 +105,7 @@
   gap: var(--space-8);
 }
 
-/* временное оформление закрытой ячейки до подключения SealedFlip */
+/* закрытая ячейка: полосатая плитка и «?» */
 .inventory__collection-card {
   box-sizing: border-box;
   display: grid;
@@ -133,4 +123,52 @@
   color: #5d5990;
   font: 600 11px / 20px var(--heading);
   text-align: center;
+}
+
+/* открытая ячейка - кнопка с картинкой в рамке цвета редкости */
+.inventory__collection-card[data-rarity] {
+  padding: var(--space-16);
+  border-color: var(--rarity-common);
+  background: var(--color-bg);
+  box-shadow: var(--rarity-common-glow);
+  cursor: pointer;
+}
+
+.inventory__collection-card[data-rarity="rare"] {
+  border-color: var(--rarity-rare);
+  box-shadow: var(--rarity-rare-glow);
+}
+
+.inventory__collection-card[data-rarity="epic"] {
+  border-color: var(--rarity-epic);
+  box-shadow: var(--rarity-epic-glow);
+}
+
+.inventory__collection-card img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.inventory__collection-card:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 2px;
+}
+
+/* у открытого предмета подпись светлая - его название */
+.inventory__collection-caption[data-opened] {
+  color: var(--color-ink);
+}
+
+/* затемнённый фон под ItemView, окно по центру экрана */
+.inventory__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: var(--space-24);
+  background: rgb(11 10 20 / 85%);
 }
