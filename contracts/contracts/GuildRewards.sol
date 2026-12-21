@@ -450,12 +450,47 @@ contract GuildRewards is ERC1155, AccessControl, IGuildRewards {
         _updateStats(player, false);
     }
 
-    ///@notice Применяет штраф за отсутствие голоса.
+    ///@notice Применяет штраф к судье за отсутствие голоса.
     ///@dev Доступна только QuestManager.
+    ///@dev Штраф составляет 25% обычного штрафа за провал квеста.
+    ///@dev Здоровье судьи не изменяется.
+    ///@param judge Адрес судьи.
     function penalizeJudge(
-        address
-    ) external view override onlyRole(QUEST_MANAGER_ROLE) {
-        revert("Not implemented"); //ЗАГЛУШКА РЕАЛИЗАЦИИ
+        address judge
+    ) external override onlyRole(QUEST_MANAGER_ROLE) {
+
+        //получаем характеристики судьи до применения штрафа
+        (uint256 oldXP, uint256 oldLevel, uint256 oldHP) =
+            getStats(judge);
+
+        //получаем коэффициент Эло текущего уровня
+        uint256 expected = _getEloCoefficient(oldLevel);
+
+        //рассчитываем 25% обычного штрафа одним делением
+        uint256 penaltyXP = ELO_K * expected / (ELO_SCALE * 4);
+
+        //не допускаем списания опыта ниже нуля
+        if (penaltyXP > oldXP) {
+            penaltyXP = oldXP;
+        }
+
+        //списываем опыт без изменения здоровья
+        playerStats[judge].xp -= penaltyXP;
+
+        //получаем обновлённые характеристики судьи
+        (uint256 newXP, uint256 newLevel, uint256 newHP) =
+            getStats(judge);
+
+        //уведомляем об изменении характеристик
+        emit StatsChanged(
+            judge,
+            oldXP,
+            newXP,
+            oldHP,
+            newHP,
+            oldLevel,
+            newLevel
+        );
     }
  
     ///@notice Возвращает текущие характеристики игрока.
