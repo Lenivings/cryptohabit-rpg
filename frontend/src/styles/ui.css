@@ -606,3 +606,345 @@
   }
 }
 
+/* ItemView */
+
+/* цвет редкости: красятся рамки, свечение, тег и полоски */
+.ui-item-view {
+  --item-color: var(--rarity-common);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-24);
+}
+
+.ui-item-view[data-rarity="rare"] {
+  --item-color: var(--rarity-rare);
+}
+
+.ui-item-view[data-rarity="epic"] {
+  --item-color: var(--rarity-epic);
+}
+
+/* стрелки ‹ › по бокам */
+.ui-item-view__nav {
+  padding: 0 3px 3px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.ui-item-view__nav-face {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 64px;
+  block-size: 59px;
+  border: 1.6px solid var(--color-line);
+  background: var(--color-surface-raised);
+  box-shadow: 3.2px 3.2px 0 #000;
+  color: var(--color-ink);
+  font: 400 25.6px / 16px var(--heading);
+  transition:
+    border-color 0.15s,
+    transform 0.1s;
+}
+
+/* «следующий» - та же стрелка, отражённая по горизонтали */
+.ui-item-view__nav[data-direction="next"] .ui-item-view__nav-face {
+  transform: scaleX(-1);
+}
+
+.ui-item-view__nav:hover:not(:disabled) .ui-item-view__nav-face {
+  border-color: var(--color-neon-cyan);
+}
+
+.ui-item-view__nav:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* карточка: рамка и свечение цвета редкости */
+.ui-item-view__card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-32);
+  inline-size: 880px;
+  min-block-size: 508px;
+  padding: var(--space-32);
+  border: 2px solid var(--item-color);
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: 0 0 48px color-mix(in srgb, var(--item-color) 35%, transparent);
+  animation: ui-item-view-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ui-item-view-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* портал слева */
+.ui-item-view__slot {
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  inline-size: 303px;
+  block-size: 440px;
+  border: 4px solid var(--item-color);
+  border-radius: 19px;
+  background: linear-gradient(
+    180deg,
+    var(--color-surface-raised),
+    var(--color-bg)
+  );
+  box-shadow: 0 0 41px color-mix(in srgb, var(--item-color) 50%, transparent);
+}
+
+/* окно с комнатой; картинку комнаты ставит ItemView.tsx через style */
+.ui-item-view__window {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  border-radius: 11px;
+  background-color: #0d0b1f;
+  background-position: center;
+  background-size: cover;
+}
+
+/* предмет по центру окна, слегка парит */
+.ui-item-view__art {
+  position: absolute;
+  left: calc(50% - 69px);
+  top: 135px;
+  inline-size: 138px;
+  block-size: 138px;
+  object-fit: contain;
+  /* пиксель-арт без размытия при увеличении */
+  image-rendering: pixelated;
+  filter: drop-shadow(
+    0 0 17px color-mix(in srgb, var(--item-color) 70%, transparent)
+  );
+  animation: ui-item-view-float 3s ease-in-out infinite;
+}
+
+@keyframes ui-item-view-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* стеклянные панели с названием (сверху) и характеристиками (снизу) */
+.ui-item-view__panel {
+  position: absolute;
+  left: calc(50% - 120px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 239px;
+  padding: 10.6px 13.3px;
+  border: 1.33px solid rgb(255 255 255 / 16%);
+  border-radius: 10.6px;
+  background: rgb(30 27 58 / 82%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 65%);
+  text-align: center;
+}
+
+.ui-item-view__panel--name {
+  top: 33px;
+  min-block-size: 90px;
+  color: var(--color-ink);
+  font: 700 25.3px / 33px var(--heading);
+}
+
+.ui-item-view__panel--info {
+  top: 312px;
+  min-block-size: 67px;
+  color: var(--item-color);
+  font: 400 14.6px / 20px var(--mono);
+  text-shadow: 0 12px 20px rgb(0 0 0 / 65%);
+}
+
+/* тег редкости, наполовину вылезает за верхний край портала */
+.ui-item-view__tag {
+  position: absolute;
+  left: calc(50% - 85px);
+  top: -21px;
+  box-sizing: border-box;
+  inline-size: 171px;
+  padding: 7px 14px;
+  border: 2.75px solid var(--item-color);
+  border-radius: 6.9px;
+  background: var(--color-bg);
+  box-shadow: 0 9.6px 24.8px rgb(0 0 0 / 65%);
+  color: var(--item-color);
+  font: 700 16.5px / 21px var(--heading);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* правая колонка */
+.ui-item-view__details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-inline-size: 0;
+}
+
+.ui-item-view__tags {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* плашка редкости: StatusBadge-стиль, но цвета редкости */
+.ui-item-view__rarity {
+  color: var(--item-color);
+}
+
+/* сфера предмета: «Режим», «Код»… */
+.ui-item-view__sphere {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  block-size: 24px;
+  padding: 0 7.5px;
+  border: 1.5px solid rgb(255 255 255 / 12%);
+  border-radius: 4.5px;
+  background: rgb(11 10 20 / 70%);
+  color: var(--color-ink-muted);
+  font: 600 15px / 21px var(--heading);
+}
+
+.ui-item-view__title {
+  margin: 0;
+  color: #fff;
+  font: 700 30px / 36px var(--heading);
+}
+
+.ui-item-view__description {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 700 15px / 20px var(--sans);
+}
+
+.ui-item-view__subtitle {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 600 11px / 36px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* полоски характеристик: подпись 110px · полоска · +значение */
+.ui-item-view__stats {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-item-view__stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 35px;
+}
+
+.ui-item-view__stat-label {
+  flex-shrink: 0;
+  inline-size: 110px;
+  color: var(--color-ink-muted);
+  font: 400 14px / 15px var(--sans);
+}
+
+/* заливка - градиент до --fill, остальное тёмное */
+.ui-item-view__track {
+  flex: 1;
+  block-size: 6px;
+  background: linear-gradient(
+      90deg,
+      var(--item-color) var(--fill),
+      transparent var(--fill)
+    )
+    var(--color-bg);
+}
+
+.ui-item-view__stat-value {
+  min-inline-size: 24px;
+  color: var(--color-ink);
+  font: 400 14px / 15px var(--mono);
+  text-align: right;
+}
+
+/* блок «У тебя / Впервые получен / Токен» */
+.ui-item-view__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 14px;
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.ui-item-view__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.ui-item-view__facts dt {
+  color: var(--color-ink-muted);
+  font: 700 14px / 14px var(--sans);
+  letter-spacing: 0.06em;
+}
+
+.ui-item-view__facts dd {
+  margin: 0;
+  color: var(--color-ink);
+  font: 400 14px / 15px var(--mono);
+}
+
+/* крестик в правом верхнем углу карточки */
+.ui-item-view__close {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  box-sizing: border-box;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 2px solid var(--color-line);
+  background: none;
+  color: var(--color-ink-muted);
+  font: 400 16px / 1 var(--mono);
+  cursor: pointer;
+}
+
+.ui-item-view__close:hover {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-ink);
+}
+
+.ui-item-view__nav:focus-visible,
+.ui-item-view__close:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 2px;
+}
+
+/* «уменьшить движение»: без появления и без парения */
+@media (prefers-reduced-motion: reduce) {
+  .ui-item-view__card,
+  .ui-item-view__art {
+    animation: none;
+  }
+}
