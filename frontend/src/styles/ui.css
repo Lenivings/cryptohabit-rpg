@@ -948,3 +948,199 @@
     animation: none;
   }
 }
+
+/* InventoryRing */
+
+/* два кольца друг под другом */
+.ui-rings {
+  display: grid;
+  gap: var(--space-24);
+  inline-size: 100%;
+}
+
+/* одно кольцо: стрелка · сцена · стрелка */
+.ui-ring {
+  --ring-radius: 330px;
+  --ring-turn: 0deg;
+
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+/* стрелки по бокам кольца, как в макете */
+.ui-ring__nav {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  inline-size: 40px;
+  block-size: 40px;
+  padding: 0;
+  border: 2px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 400 18px / 1 var(--heading);
+  cursor: pointer;
+}
+
+.ui-ring__nav:hover {
+  border-color: var(--color-neon-cyan);
+}
+
+.ui-ring__nav:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 2px;
+}
+
+/* сцена задаёт перспективу; высота = карта 275px + запас */
+.ui-ring__stage {
+  position: relative;
+  block-size: 300px;
+  perspective: 1600px;
+}
+
+/* track отодвигает кольцо назад (передняя карта в натуральный размер),
+   чуть наклоняет его и поворачивает стрелками на --ring-turn */
+.ui-ring__track {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(var(--ring-radius) * -1)) rotateX(-6deg)
+    rotateY(var(--ring-turn));
+  transition: transform 0.6s cubic-bezier(0.4, 0.1, 0.2, 1);
+}
+
+/* spin - медленное вращение по кругу (один оборот за 80 секунд) */
+.ui-ring__spin {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform-style: preserve-3d;
+  animation: ui-ring-spin 80s linear infinite;
+}
+
+/* нижнее кольцо крутится навстречу верхнему */
+.ui-ring[data-direction="reverse"] .ui-ring__spin {
+  animation-direction: reverse;
+}
+
+/* мышка или фокус на кольце - оно останавливается, чтобы попасть по карте */
+.ui-ring:hover .ui-ring__spin,
+.ui-ring:focus-within .ui-ring__spin {
+  animation-play-state: paused;
+}
+
+@keyframes ui-ring-spin {
+  to {
+    transform: rotateY(-360deg);
+  }
+}
+
+/* карта: в центре сцены, повёрнута на свой угол и вынесена на радиус;
+   карты, которые смотрят от нас (задняя часть кольца), скрыты */
+.ui-ring__slot {
+  position: absolute;
+  left: calc(50% - 88px);
+  top: calc(50% - 137.5px);
+  inline-size: 176px;
+  block-size: 275px;
+  transform: rotateY(var(--slot-angle)) translateZ(var(--ring-radius));
+  backface-visibility: hidden;
+}
+
+/* открытый предмет: размер как у SealedFlip, рамка цвета редкости */
+.ui-ring__item {
+  --item-color: var(--rarity-common);
+
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: 176px;
+  block-size: 275px;
+  padding: 9px;
+  border: 3px solid var(--item-color);
+  border-radius: 14px;
+  background: linear-gradient(
+    346.42deg,
+    var(--color-surface-raised) 4.44%,
+    var(--color-bg) 95.56%
+  );
+  box-shadow: 0 0 22px color-mix(in srgb, var(--item-color) 40%, transparent);
+  color: inherit;
+  cursor: pointer;
+}
+
+.ui-ring__item[data-rarity="rare"] {
+  --item-color: var(--rarity-rare);
+}
+
+.ui-ring__item[data-rarity="epic"] {
+  --item-color: var(--rarity-epic);
+}
+
+.ui-ring__item:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 4px;
+}
+
+/* окно с комнатой портала, как у ItemView, только меньше */
+.ui-ring__item-window {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 152px;
+  block-size: 222px;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: #0d0b1f;
+  background-position: center;
+  background-size: cover;
+}
+
+.ui-ring__item-art {
+  inline-size: 88px;
+  block-size: 88px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(
+    0 0 12px color-mix(in srgb, var(--item-color) 70%, transparent)
+  );
+}
+
+.ui-ring__item-name {
+  inline-size: 100%;
+  overflow: hidden;
+  padding-top: 8px;
+  color: var(--color-ink);
+  font: 600 12px / 16px var(--heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* узкий экран: кольцо меньше (радиус и масштаб сцены) */
+@media (max-width: 960px) {
+  .ui-ring {
+    --ring-radius: 260px;
+  }
+
+  .ui-ring__stage {
+    block-size: 230px;
+    scale: 0.75;
+  }
+}
+
+/* «уменьшить движение»: кольцо не крутится само, стрелки без плавности */
+@media (prefers-reduced-motion: reduce) {
+  .ui-ring__spin {
+    animation: none;
+  }
+
+  .ui-ring__track {
+    transition: none;
+  }
+}

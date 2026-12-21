@@ -9,6 +9,8 @@ export type { FieldProps } from "./Field";
 export { default as HazardTape } from "./HazardTape";
 export type { HazardTapeTone } from "./HazardTape";
 export { default as StatusBadge } from "./StatusBadge";
+export { default as InventoryRing } from "./InventoryRing";
+export type { InventorySlot } from "./InventoryRing";
 export { default as ItemView } from "./ItemView";
 export { itemFromMetadata, rarityLabels } from "./itemMetadata";
 export type {
