@@ -103,17 +103,21 @@ a.vote-dialog__proof-url {
   text-decoration: underline;
 }
 
-/* фон пруфа повторяется по всей ширине блока */
+/* большая картинка помещается в окно голосования целиком */
 .vote-dialog__proof-preview {
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  height: 140px;
+  min-inline-size: 0;
+  block-size: 140px;
+  overflow: hidden;
   border: 2px solid var(--color-line);
-  background: var(--color-surface-raised) url("/assets/bg/stripe-tile.png")
-    repeat;
-  color: #5d5990;
-  font: 400 12px / 15px var(--mono);
+  background: var(--color-bg);
+}
+
+.vote-dialog__proof-preview img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
 }
 
 /* индикаторы и срок располагаются в одной строке */
