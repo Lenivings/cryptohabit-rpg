@@ -77,6 +77,7 @@ export default function App() {
           key={`${chain.id}:${address}:${questId}`}
           questId={questId}
           onBackToBoard={() => selectPage(pages[0])}
+          onOpenInventory={() => selectPage(pages[2])}
         />
       );
     } else if (isCreatingQuest) {

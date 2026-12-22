@@ -23,8 +23,9 @@ export default function Inventory() {
   // при открытии страницы выбран фильтр «Все»
   const [activeFilter, setActiveFilter] = useState<InventoryFilter>("all");
 
-  // открытые предметы и их количество читаются из GuildRewards
-  const { owned: openedItems, counts } = useOwnedItems();
+  // открытые предметы и их количество читаются из GuildRewards;
+  // markSeen отмечает новый предмет увиденным после переворота карты
+  const { owned: openedItems, counts, markSeen } = useOwnedItems();
   const openedCount = openedItems.length;
 
   // предмет в крупном просмотре (ItemView) и карта, по которой кликнули:
@@ -91,6 +92,8 @@ export default function Inventory() {
           slots={slots}
           // пока открыт ItemView коллекции, кольца не крутятся
           paused={viewed !== null}
+          // новая карта перевернулась в кольце - предмет увиден
+          onRevealed={markSeen}
         />
       </div>
 
@@ -108,7 +111,8 @@ export default function Inventory() {
 
         <ul className="inventory__collection-grid" role="list">
           {slots.map(({ id, item }) =>
-            item ? (
+            // новый предмет остаётся «?», пока его карта не перевернётся в кольце
+            item && !item.isNew ? (
               // открытый предмет: картинка в рамке редкости, клик - просмотр
               <li key={id} className="inventory__collection-item">
                 <button

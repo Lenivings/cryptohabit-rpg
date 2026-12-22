@@ -9,9 +9,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { rarityLabels, type ItemData } from "./itemMetadata";
+import Portal from "./Portal";
 import "../../styles/ui.css";
 
-// ItemView - крупный просмотр предмета поверх страницы (модальное окно)
+// ItemView - крупный просмотр предмета поверх страницы (модальное окно).
 // Слева портал (комната по редкости + картинка предмета), справа
 // название, описание, полоски характеристик и блок «У тебя / Впервые
 // получен / Токен». Цвет рамок и свечения берётся из редкости.
@@ -19,10 +20,11 @@ import "../../styles/ui.css";
 // - окно вырастает из карты origin и при закрытии уменьшается обратно
 //   в неё (FLIP: getBoundingClientRect + transform), фон затемняется
 //   и размывается;
-// - портал наклоняется за курсором;
+// - портал (Portal size="md") наклоняется за курсором, только мышью;
 // - полоски характеристик заполняются от 0 по очереди (сдвиг 80 мс);
 // - стрелки листают предметы без закрытия, содержимое плавно сменяется.
-// Esc и ✕ закрывают, клик по фону тоже; ← → листают. После закрытия фокус возвращается на карту.
+// Esc и ✕ закрывают, клик по фону тоже; ← → листают. Tab не выходит
+// из окна, после закрытия фокус возвращается на карту.
 // reduced-motion: окно появляется fade 150 мс, полоски сразу полные
 
 type ItemViewProps = {
@@ -73,7 +75,7 @@ export default function ItemView({
   const cardRef = useRef<HTMLElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const slotRef = useRef<HTMLDivElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
   // карта и фокус на момент открытия: сюда вернёмся при закрытии
   const [openedFrom] = useState(() => ({
     origin,
@@ -166,26 +168,26 @@ export default function ItemView({
     }
   }
 
-  // наклон портала: курсор слева - портал повёрнут влево, сверху - назад
+  // наклон портала: курсор слева - портал повёрнут влево, сверху - назад.
+  // Только мышью: на тач-экране и при reduced-motion наклона нет
   function tilt(event: ReactPointerEvent<HTMLDivElement>) {
-    const slot = slotRef.current;
-    if (!slot || reduceMotion()) return;
+    const slot = portalRef.current;
+    if (!slot || event.pointerType !== "mouse" || reduceMotion()) return;
     const box = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width - 0.5;
     const y = (event.clientY - box.top) / box.height - 0.5;
     slot.style.setProperty("--tilt-x", `${-y * TILT * 2}deg`);
     slot.style.setProperty("--tilt-y", `${x * TILT * 2}deg`);
+    // --px / --py (−0.5…0.5): параллакс слоёв внутри Portal
+    slot.style.setProperty("--px", x.toFixed(3));
+    slot.style.setProperty("--py", y.toFixed(3));
   }
 
   function resetTilt() {
-    slotRef.current?.style.removeProperty("--tilt-x");
-    slotRef.current?.style.removeProperty("--tilt-y");
+    for (const name of ["--tilt-x", "--tilt-y", "--px", "--py"]) {
+      portalRef.current?.style.removeProperty(name);
+    }
   }
-
-  // строка на нижней панели портала: «Дисциплина +10 · Сила воли +5»
-  const statsLine = item.stats
-    .map((stat) => `${stat.label} +${stat.value}`)
-    .join(" · ");
 
   return (
     // фон: затемнение + размытие; клик по самому фону закрывает окно
@@ -219,31 +221,15 @@ export default function ItemView({
           {/* key = id: при листании содержимое создаётся заново и плавно
               проявляется, а сама карточка остаётся на месте */}
           <div key={item.id} className="ui-item-view__content">
+            {/* портал - общий компонент Portal, размер md (303×440);
+                переменные наклона ставятся на обёртку и наследуются */}
             <div
+              ref={portalRef}
               className="ui-item-view__portal"
               onPointerMove={tilt}
               onPointerLeave={resetTilt}
             >
-              <div ref={slotRef} className="ui-item-view__slot">
-                {/* окно портала: фон - комната room-{редкость}-mini.png */}
-                <div
-                  className="ui-item-view__window"
-                  style={{
-                    backgroundImage: `url("/assets/portal/room-${item.rarity}-mini.png")`,
-                  }}
-                >
-                  <img className="ui-item-view__art" src={item.image} alt="" />
-                </div>
-                <div className="ui-item-view__panel ui-item-view__panel--name">
-                  {item.name}
-                </div>
-                <div className="ui-item-view__panel ui-item-view__panel--info">
-                  {statsLine}
-                </div>
-                <div className="ui-item-view__tag">
-                  {rarityLabels[item.rarity]}
-                </div>
-              </div>
+              <Portal item={item} size="md" />
             </div>
 
             <div className="ui-item-view__details">

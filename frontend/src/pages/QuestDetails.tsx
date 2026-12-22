@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { formatUnits, isAddressEqual } from "viem";
 import { useAccount, useBlock } from "wagmi";
+import QuestLoot from "../components/QuestLoot";
 import QuestProgressResult from "../components/QuestProgressResult";
 import { AngledBanner, HazardTape, StatusBadge } from "../components/ui";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
@@ -20,6 +21,8 @@ import "../styles/quest-details.css";
 type QuestDetailsProps = {
   questId: bigint;
   onBackToBoard: () => void;
+  // кнопка «В инвентарь» в конце анимации нового предмета
+  onOpenInventory?: () => void;
 };
 
 const webProofPrefix = /^https?:\/\//i;
@@ -65,6 +68,7 @@ function formatTimelineDate(timestamp: bigint) {
 export default function QuestDetails({
   questId,
   onBackToBoard,
+  onOpenInventory,
 }: QuestDetailsProps) {
   const { address, chainId } = useAccount();
 
@@ -467,7 +471,31 @@ export default function QuestDetails({
             result={progressResult}
             isFailed={isFailed}
             goldAmount={isFailed ? quest.stake : successReturn}
-            showAward={isAuthor}
+            loot={
+              isCompleted && isAuthor ? (
+                <QuestLoot
+                  questId={questId}
+                  quest={quest.description}
+                  stats={
+                    progressResult
+                      ? {
+                          xp: Number(
+                            progressResult.stats.newXP -
+                              progressResult.stats.oldXP,
+                          ),
+                          hp: Number(
+                            progressResult.stats.newHP -
+                              progressResult.stats.oldHP,
+                          ),
+                          levelFrom: Number(progressResult.stats.oldLevel),
+                          levelTo: Number(progressResult.stats.newLevel),
+                        }
+                      : undefined
+                  }
+                  onOpenInventory={onOpenInventory}
+                />
+              ) : undefined
+            }
           />
         )}
 

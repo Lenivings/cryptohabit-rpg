@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAccount, usePublicClient, useReadContract } from "wagmi";
+import {
+  useAccount,
+  usePublicClient,
+  useReadContract,
+  useWatchContractEvent,
+} from "wagmi";
 import { hardhat, sepolia } from "wagmi/chains";
 import {
   itemFromMetadata,
@@ -7,12 +12,13 @@ import {
   type ItemMetadata,
 } from "../components/ui";
 import { contractAddresses, guildRewardsAbi } from "../config/contracts";
+import { useSeenItems } from "./useSeenItems";
 
 // все предметы коллекции: токены ERC-1155 с номерами 1–20
 export const itemIds = Array.from({ length: 20 }, (_, index) => index + 1);
 
 // метаданные всех 20 предметов из public/metadata/{id}.json
-function useItemMetadata() {
+export function useItemMetadata() {
   return useQuery({
     queryKey: ["item-metadata"],
     queryFn: () =>
@@ -50,23 +56,38 @@ export function useOwnedItems() {
     query: { enabled: Boolean(address && guildRewards) },
   });
 
-  const { data: allItems } = useItemMetadata();
+  // после выдачи предмета этому кошельку балансы перечитываются без перезагрузки
+  useWatchContractEvent({
+    address: guildRewards,
+    abi: guildRewardsAbi,
+    chainId,
+    eventName: "ItemAwarded",
+    args: address ? { player: address } : undefined,
+    enabled: Boolean(address && guildRewards),
+    onLogs: () => {
+      void refetch();
+    },
+  });
 
-  // сколько штук каждого предмета: id -> количество
+  const { data: allItems } = useItemMetadata();
+  const { seen, markSeen } = useSeenItems();
+
+  // количество экземпляров каждого предмета по его id
   const counts = new Map(
     itemIds.map((id, index) => [id, balances?.[index] ?? 0n]),
   );
 
-  // открытые предметы - те, которых больше нуля, по порядку id
-  const owned: ItemData[] = (allItems ?? []).filter(
-    (item) => (counts.get(item.id) ?? 0n) > 0n,
-  );
+  // полученный предмет считается новым, пока игрок его не открыл
+  const owned: ItemData[] = (allItems ?? [])
+    .filter((item) => (counts.get(item.id) ?? 0n) > 0n)
+    .map((item) => ({ ...item, isNew: !seen.has(item.id) }));
 
   return {
     owned,
     catalog: allItems,
     counts,
     refetch,
+    markSeen,
     isLoaded: balances !== undefined && allItems !== undefined,
   };
 }

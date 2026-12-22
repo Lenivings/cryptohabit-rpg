@@ -1,15 +1,14 @@
 import { formatUnits } from "viem";
 import type { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import { useProgressLimits } from "../hooks/useStats";
-import { AngledBanner, Button, CountUp, ItemView } from "./ui";
-import { useState } from "react";
-import { useOwnedItems } from "../hooks/useOwnedItems";
+import { AngledBanner, CountUp } from "./ui";
+import type { ReactNode } from "react";
 
 type QuestProgressResultProps = {
   result: ReturnType<typeof useQuestProgressResult>["data"];
   isFailed: boolean;
   goldAmount: bigint | undefined;
-  showAward: boolean;
+  loot?: ReactNode;
 };
 
 // знак добавляется перед ненулевым изменением, ноль выводится без знака
@@ -26,7 +25,7 @@ export default function QuestProgressResult({
   result,
   isFailed,
   goldAmount,
-  showAward,
+  loot,
 }: QuestProgressResultProps) {
   const { xpPerLevel } = useProgressLimits();
   const stats = result?.stats;
@@ -92,9 +91,7 @@ export default function QuestProgressResult({
           </div>
         </dl>
 
-        {!isFailed && showAward && result?.awardedItemId !== undefined && (
-          <QuestLootCard itemId={result.awardedItemId} />
-        )}
+        {loot}
 
         {isFailed && (
           <a className="quest-details__new-quest" href="#quest/new">
@@ -133,44 +130,5 @@ export default function QuestProgressResult({
         </p>
       )}
     </section>
-  );
-}
-
-function QuestLootCard({ itemId }: { itemId: bigint }) {
-  const { catalog, counts, isLoaded } = useOwnedItems();
-  const [origin, setOrigin] = useState<HTMLButtonElement | null>(null);
-  const item = catalog?.find(({ id }) => BigInt(id) === itemId);
-
-  if (!item) return null;
-
-  // кнопка запоминается как точка открытия и возврата фокуса для просмотра
-  return (
-    <div className="quest-details__loot">
-      <div className="quest-details__loot-icon" data-rarity={item.rarity}>
-        <img src={item.image} alt={item.name} />
-      </div>
-
-      <div className="quest-details__loot-actions">
-        <AngledBanner tone="magenta" size="sm">
-          Новый предмет
-        </AngledBanner>
-
-        <Button
-          disabled={!isLoaded}
-          onClick={(event) => setOrigin(event.currentTarget)}
-        >
-          Открыть предмет
-        </Button>
-      </div>
-
-      {origin && (
-        <ItemView
-          item={item}
-          count={Number(counts.get(item.id) ?? 0n)}
-          origin={origin}
-          onClose={() => setOrigin(null)}
-        />
-      )}
-    </div>
   );
 }
