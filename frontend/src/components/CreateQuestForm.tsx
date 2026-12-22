@@ -64,6 +64,7 @@ const initialDraft: ReturnType<typeof readQuestDraft> = {
   judges: [],
 };
 
+// целая часть форматируется с разделением тысяч, дробная сохраняет исходную точность
 function formatGoldAmount(amount: bigint) {
   const [whole, fraction] = formatUnits(amount, goldDecimals).split(".");
   const formattedWhole = new Intl.NumberFormat("ru-RU").format(BigInt(whole));
@@ -105,6 +106,7 @@ export default function CreateQuestForm() {
   const questManager = deployment?.questManager;
 
   // границы ставки читаются из QuestManager в сети подключенного кошелька
+  // значения постоянны для конкретного контракта, поэтому повторная загрузка не требуется
   const stakeLimitOptions = {
     address: questManager,
     abi: questManagerAbi,
@@ -159,6 +161,41 @@ export default function CreateQuestForm() {
     ),
     query: { enabled: Boolean(guildRewards && judgeAddresses.length) },
   });
+
+  // для каждого введенного адреса запрашивается готовый ответ контракта о дневном лимите
+  const { data: judgeVoteLimits } = useReadContracts({
+    contracts: judgeAddresses.map(
+      (judge) =>
+        ({
+          address: questManager,
+          abi: questManagerAbi,
+          functionName: "hasReachedDailyVoteLimit",
+          args: [judge],
+          chainId,
+        }) as const,
+    ),
+    query: {
+      enabled: Boolean(questManager && judgeAddresses.length),
+      // ответ обновляется, чтобы учесть новые голоса и начало следующих суток
+      refetchInterval: 5_000,
+    },
+  });
+
+  // ответы привязываются к адресам в порядке запросов
+  // false означает, что лимит не исчерпан, undefined - ответ еще не получен или запрос завершился ошибкой
+  const judgeVoteLimitsByAddress = new Map(
+    judgeAddresses.map((judge, index) => {
+      const result = judgeVoteLimits?.[index]?.result;
+      return [
+        judge.toLowerCase(),
+        typeof result === "boolean" ? result : undefined,
+      ] as const;
+    }),
+  );
+
+  const hasJudgeAtVoteLimit = draft.judges.some(
+    (judge) => judgeVoteLimitsByAddress.get(judge.toLowerCase()) === true,
+  );
 
   // уровень сопоставляется с адресом, по которому выполнен запрос
   const judgeLevels = new Map(
@@ -325,6 +362,26 @@ export default function CreateQuestForm() {
       }
     }
 
+    // перед отправкой проверяются ответы для адресов, которые сейчас указаны в форме
+    // отправка прерывается при исчерпанном лимите или отсутствии ответа хотя бы по одному судье
+    const voteLimits = judges.map((judge) =>
+      judgeVoteLimitsByAddress.get(judge.toLowerCase()),
+    );
+
+    if (voteLimits.includes(true)) {
+      setValidationError(
+        "Судья исчерпал дневной лимит голосов. Замени его адрес.",
+      );
+      return;
+    }
+
+    if (voteLimits.includes(undefined)) {
+      setValidationError(
+        "Не удалось проверить дневной лимит всех судей. Попробуй ещё раз.",
+      );
+      return;
+    }
+
     // первый шаг запускается после проверки всех полей
     start({ description, stake, deadline: BigInt(deadline), judges, category });
   }
@@ -470,6 +527,8 @@ export default function CreateQuestForm() {
                   const level = judgeLevels.get(judge);
                   const isLowLevel =
                     level !== undefined && level < minJudgeLevel;
+                  const reachedVoteLimit = judgeVoteLimitsByAddress.get(judge);
+                  const hasJudgeError = isLowLevel || reachedVoteLimit === true;
                   const isOwnAddress = judge === address?.toLowerCase();
                   const isDuplicate =
                     draft.judges.filter(
@@ -478,6 +537,7 @@ export default function CreateQuestForm() {
                   const isEligible =
                     level !== undefined &&
                     level >= minJudgeLevel &&
+                    reachedVoteLimit === false &&
                     !isOwnAddress &&
                     !isDuplicate;
                   const errorId = `quest-judge-error-${index + 1}`;
@@ -490,30 +550,31 @@ export default function CreateQuestForm() {
                     >
                       <span aria-hidden="true">{index + 1}.</span>
 
-                      {/* подпись спрятана (видна только диктору), справа -
-                        ошибка уровня или галочка «судья подходит» */}
+                      {/* подпись доступна экранному диктору, справа показана причина ошибки или галочка
+                          галочка появляется после проверки уровня, лимита и допустимости адреса */}
                       <Field
                         label={`Адрес судьи ${index + 1}`}
                         hideLabel
                         name="judges"
                         aria-describedby={
-                          isLowLevel
+                          hasJudgeError
                             ? `quest-judges-hint ${errorId}`
                             : "quest-judges-hint"
                         }
-                        invalid={isLowLevel}
+                        invalid={hasJudgeError}
                         placeholder="0x… адрес судьи"
                         disabled={!isVisible}
                         mono
                         required
                         suffix={
-                          isLowLevel ? (
+                          hasJudgeError ? (
                             <span
                               className="create-quest__judge-error"
                               id={errorId}
                             >
-                              Ур.{String(level)} · нужен {String(minJudgeLevel)}
-                              +
+                              {isLowLevel
+                                ? `Ур.${String(level)} · нужен ${String(minJudgeLevel)}+`
+                                : "Лимит голосов исчерпан"}
                             </span>
                           ) : isEligible ? (
                             <span className="create-quest__judge-check">
@@ -536,6 +597,12 @@ export default function CreateQuestForm() {
                 </p>
               )}
 
+              {hasJudgeAtVoteLimit && (
+                <p className="create-quest__judges-warning" role="status">
+                  Судья исчерпал дневной лимит голосов. Замени его адрес.
+                </p>
+              )}
+
               <p className="create-quest__judges-hint" id="quest-judges-hint">
                 Адреса разные, себя добавить нельзя.
               </p>
@@ -549,7 +616,9 @@ export default function CreateQuestForm() {
               {/* пока идёт транзакция, кнопка показывает загрузку */}
               <Button
                 type="submit"
-                disabled={hasLowLevelJudge || !hasStakeLimits}
+                disabled={
+                  hasLowLevelJudge || hasJudgeAtVoteLimit || !hasStakeLimits
+                }
                 loading={isPending}
               >
                 {submitLabel}
