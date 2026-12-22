@@ -19,8 +19,12 @@ const questFilters: readonly QuestFilter[] = [
   { label: "Голосование", statuses: [questStatuses.ProofSubmitted] },
   {
     label: "Завершённые",
-    // сюда входят выполненные и проваленные квесты
-    statuses: [questStatuses.Completed, questStatuses.Failed],
+    // ничья закрывает квест, поэтому он тоже попадает в завершенные
+    statuses: [
+      questStatuses.Completed,
+      questStatuses.Failed,
+      questStatuses.Expired,
+    ],
   },
 ];
 
