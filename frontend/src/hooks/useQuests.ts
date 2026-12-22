@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { isAddressEqual, type Address } from "viem";
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  isAddressEqual,
+  type Address,
+} from "viem";
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { hardhat, sepolia } from "wagmi/chains";
 import { contractAddresses, questManagerAbi } from "../config/contracts";
@@ -27,6 +32,7 @@ export function getQuestsQueryKey(
 
 function useQuestQuery<T>(
   select: (quests: QuestWithVotingDeadline[], address?: Address) => T,
+  questId?: bigint,
 ) {
   const { address, chainId } = useAccount();
   const client = usePublicClient({ chainId });
@@ -35,9 +41,14 @@ function useQuestQuery<T>(
       ? contractAddresses[chainId].questManager
       : undefined;
 
+  const listQueryKey = getQuestsQueryKey(chainId, address);
+
   return useQuery({
-    // доска, судейство и страница квеста используют общий кеш сети и кошелька
-    queryKey: getQuestsQueryKey(chainId, address),
+    // открытый по ссылке квест хранится отдельно от списка кошелька
+    queryKey:
+      questId === undefined
+        ? listQueryKey
+        : [...listQueryKey, "detail", questManager, questId.toString()],
     enabled: Boolean(address),
     staleTime: Infinity,
 
@@ -54,24 +65,28 @@ function useQuestQuery<T>(
         blockNumber,
       };
 
-      const [playerQuestIds, judgeQuestIds, votingPeriod] = await Promise.all([
-        client.readContract({
-          ...contract,
-          functionName: "getQuestsByPlayer",
-          args: [address],
-        }),
-        client.readContract({
-          ...contract,
-          functionName: "getQuestsByJudge",
-          args: [address],
-        }),
+      const [questIds, votingPeriod] = await Promise.all([
+        questId === undefined
+          ? Promise.all([
+              client.readContract({
+                ...contract,
+                functionName: "getQuestsByPlayer",
+                args: [address],
+              }),
+              client.readContract({
+                ...contract,
+                functionName: "getQuestsByJudge",
+                args: [address],
+              }),
+            ]).then(([playerIds, judgeIds]) => [
+              ...new Set([...playerIds, ...judgeIds]),
+            ])
+          : [questId],
         client.readContract({
           ...contract,
           functionName: "VOTING_PERIOD",
         }),
       ]);
-
-      const questIds = [...new Set([...playerQuestIds, ...judgeQuestIds])];
 
       return Promise.all(
         questIds.map(async (id): Promise<QuestWithVotingDeadline> => {
@@ -125,10 +140,25 @@ function useQuestQuery<T>(
             judgeVotes,
           };
         }),
-      );
+      ).catch((error: unknown) => {
+        // для несуществующего id сохраняется экран "квест не найден"
+        if (questId !== undefined && error instanceof BaseError) {
+          const revert = error.walk(
+            (cause) => cause instanceof ContractFunctionRevertedError,
+          );
+
+          if (
+            revert instanceof ContractFunctionRevertedError &&
+            revert.data?.errorName === "QuestNotFound"
+          ) {
+            return [];
+          }
+        }
+
+        throw error;
+      });
     },
 
-    // каждый экран выбирает нужные квесты из общего набора
     select: (quests) => select(quests, address),
   });
 }
@@ -147,8 +177,8 @@ export function useQuests(role: QuestRole) {
 }
 
 export function useQuest(id: bigint) {
-  // отдельный квест выбирается по id из адресной строки
-  return useQuestQuery((quests) => quests.find((entry) => entry.id === id));
+  // прямая ссылка загружает квест по его номеру в контракте
+  return useQuestQuery((quests) => quests[0], id);
 }
 
 export function useQuestTimeline(questId: bigint, proofURI?: string) {

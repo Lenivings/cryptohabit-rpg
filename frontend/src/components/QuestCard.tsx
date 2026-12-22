@@ -6,7 +6,7 @@ import "../styles/judge-panel.css";
 type QuestCardProps = {
   id: bigint;
   quest: Quest;
-  now: bigint;
+  now: bigint | undefined;
 };
 
 export default function QuestCard({ id, quest, now }: QuestCardProps) {
@@ -16,9 +16,11 @@ export default function QuestCard({ id, quest, now }: QuestCardProps) {
   const isFailed = quest.status === questStatuses.Failed;
   const isExpired = quest.status === questStatuses.Expired;
 
-  // действие для активного квеста доступно до срока подачи пруфа
+  // кнопка отправки пруфа доступна в активном квесте до дедлайна по времени блока
   const canSendProof =
-    quest.status === questStatuses.Active && now < quest.deadline;
+    quest.status === questStatuses.Active &&
+    now !== undefined &&
+    now < quest.deadline;
 
   let actionLabel = "Открыть квест";
 
