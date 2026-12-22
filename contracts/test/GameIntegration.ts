@@ -480,5 +480,119 @@ describe("GameIntegration", function () {
     await networkHelpers.time.increaseTo(
       BigInt(expired.deadline) + votingPeriod + 1n,
     );
+
+    //завершаем квест после окончания срока голосования.
+    const expiredTx = await questManager.finalizeQuest(expired.id);
+
+    //проверяем событие истечения срока голосования.
+    await expect(expiredTx)
+      .to.emit(questManager, "QuestExpired")
+      .withArgs(expired.id, stake, [judge3.address]);
+
+    //проверяем отсутствие события обычного завершения квеста.
+    await expect(expiredTx).not.to.emit(questManager, "QuestResolved");
+
+    //проверяем отсутствие выдачи NFT.
+    await expect(expiredTx).not.to.emit(guildRewards, "ItemAwarded");
+
+    //проверяем применение штрафа к молчавшему судье.
+    //на втором уровне штраф округляется до 0 XP.
+    await expect(expiredTx)
+      .to.emit(guildRewards, "StatsChanged")
+      .withArgs(
+        judge3.address,
+        judgeXPBefore,
+        judgeXPBefore,
+        judgeHPBefore,
+        judgeHPBefore,
+        judgeLevelBefore,
+        judgeLevelBefore,
+      );
+
+    //получаем информацию о завершённом квесте.
+    const expiredQuest = await questManager.getQuest(expired.id);
+
+    //проверяем итоговый статус Expired.
+    expect(expiredQuest.status).to.equal(4n);
+
+    //проверяем сохранение результатов голосования.
+    expect(expiredQuest.votesFor).to.equal(1n);
+    expect(expiredQuest.votesAgainst).to.equal(1n);
+
+    //проверяем полный возврат ставки без бонуса.
+    expect(await goldToken.balanceOf(player.address)).to.equal(
+      ethers.parseEther("94"),
+    );
+
+    //проверяем отсутствие дополнительных выплат судьям.
+    expect(await goldToken.balanceOf(judge1.address)).to.equal(
+      totalJudgeReward,
+    );
+
+    expect(await goldToken.balanceOf(judge2.address)).to.equal(
+      totalJudgeReward,
+    );
+
+    expect(await goldToken.balanceOf(judge3.address)).to.equal(0n);
+
+    //получаем характеристики игрока после финализации.
+    const [expiredXP, expiredLevel, expiredHP] = await guildRewards.getStats(
+      player.address,
+    );
+
+    //проверяем отсутствие штрафа и награды игроку.
+    expect(expiredXP).to.equal(failedXP);
+    expect(expiredLevel).to.equal(failedLevel);
+    expect(expiredHP).to.equal(failedHP);
+
+    //проверяем освобождение активных ставок и резервов.
+    expect(await questManager.activeStakes()).to.equal(0n);
+    expect(await questManager.reservedRewards()).to.equal(0n);
+
+    //проверяем неизменность казны после возврата ставки.
+    expect(await questManager.freeTreasury()).to.equal(treasuryAfterFailure);
+
+    //итоговая проверка экономики за весь игровой цикл.
+
+    //количество успешно выполненных квестов.
+    const successfulQuests = BigInt(trainingWins) + 1n;
+
+    //количество проваленных квестов.
+    const failedQuests = 2n;
+
+    //количество квестов с выплатами судьям.
+    const questsWithJudgeRewards = successfulQuests + 1n;
+
+    //сумма ставок, поступивших в казну.
+    const totalFailedStakes = stake * failedQuests;
+
+    //сумма всех бонусов игроку.
+    const totalPlayerBonuses = playerBonus * successfulQuests;
+
+    //сумма выплат двум судьям за каждый оплачиваемый квест.
+    const totalJudgePayments = judgeReward * 2n * questsWithJudgeRewards;
+
+    //рассчитываем ожидаемый итоговый баланс казны.
+    const expectedFinalTreasury =
+      initialTreasury +
+      totalFailedStakes -
+      totalPlayerBonuses -
+      totalJudgePayments;
+
+    //получаем фактический баланс управляющего контракта.
+    const finalTreasury = await goldToken.balanceOf(managerAddress);
+
+    //сравниваем расчётный и фактический балансы.
+    expect(finalTreasury).to.equal(expectedFinalTreasury);
+
+    //проверяем точную итоговую сумму.
+    expect(finalTreasury).to.equal(ethers.parseEther("999946"));
+
+    //проверяем доступность всей оставшейся казны.
+    expect(await questManager.freeTreasury()).to.equal(finalTreasury);
+
+    //проверяем отсутствие финансовых обязательств.
+    expect(await questManager.activeStakes()).to.equal(0n);
+    expect(await questManager.reservedRewards()).to.equal(0n);
   });
 });
