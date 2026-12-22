@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import QuestCard from "../components/QuestCard";
+import { Button, Chip, GlitchTitle } from "../components/ui";
 import { useQuests } from "../hooks/useQuests";
 import { questStatuses, type QuestStatus } from "../types/quest";
 import "../styles/quest-board.css";
@@ -65,31 +66,25 @@ export default function QuestBoard() {
   return (
     <section className="quest-board">
       <div className="quest-board__title-row">
-        <h1 className="quest-board__title">Доска квестов</h1>
-        <button
-          className="quest-board__create-button"
-          type="button"
-          onClick={openCreateQuest}
-        >
-          + Новый квест
-        </button>
+        <GlitchTitle className="quest-board__title">Доска квестов</GlitchTitle>
+        <Button onClick={openCreateQuest}>+ Новый квест</Button>
       </div>
 
       <div
         className="quest-board__filters"
-        role="group"
+        role="radiogroup"
         aria-label="Фильтр квестов по статусу"
       >
+        {/* фильтры - чипы-радио: выбран всегда ровно один */}
         {questFilters.map((filter) => (
-          <button
+          <Chip
             key={filter.label}
-            className="quest-board__filter"
-            type="button"
-            aria-pressed={filter === selectedFilter}
-            onClick={() => setSelectedFilter(filter)}
+            name="quest-board-filter"
+            checked={filter === selectedFilter}
+            onChange={() => setSelectedFilter(filter)}
           >
             {filter.label}
-          </button>
+          </Chip>
         ))}
       </div>
 
@@ -114,9 +109,8 @@ export default function QuestBoard() {
             </p>
           )}
 
-          <button
-            className="judge-panel__empty-button"
-            type="button"
+          <Button
+            variant="secondary"
             onClick={
               showEmptyBoard
                 ? openCreateQuest
@@ -124,7 +118,7 @@ export default function QuestBoard() {
             }
           >
             {showEmptyBoard ? "Создать квест" : "Показать все квесты"}
-          </button>
+          </Button>
         </div>
       )}
 

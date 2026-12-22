@@ -166,26 +166,6 @@
   text-transform: uppercase;
 }
 
-.create-quest__input {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  block-size: 44px;
-  padding-inline: 14px;
-  border: 2px solid var(--color-line);
-  border-radius: 0;
-  background: var(--color-bg);
-  color: var(--color-ink);
-  font: 400 15px / 15px var(--mono);
-}
-
-/* рамка подсвечивается при вводе */
-.create-quest__input:focus {
-  border-color: var(--color-neon-cyan);
-  outline: 0;
-  box-shadow: 0 0 0 3px rgb(61 245 255 / 15%);
-}
-
 .create-quest__hint {
   margin: 0;
   color: var(--color-ink-muted);
@@ -242,48 +222,10 @@
   cursor: default;
 }
 
-/* подпись GOLD находится внутри общей рамки поля */
-.create-quest__box {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  min-inline-size: 0;
-  block-size: 44px;
-  padding-inline: 14px;
-  border: 2px solid var(--color-line);
-  background: var(--color-bg);
-}
-
-.create-quest__box input.create-quest__input {
-  flex: 1;
-  align-self: stretch;
-  block-size: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.create-quest__box input.create-quest__input:focus {
-  outline: 0;
-  box-shadow: none;
-}
-
-.create-quest__box:focus-within {
-  border-color: var(--color-neon-cyan);
-  box-shadow: 0 0 0 3px rgb(61 245 255 / 15%);
-}
-
 .create-quest__gold {
   color: var(--color-gold);
   font: 400 15px / 15px var(--mono);
   pointer-events: none;
-}
-
-.create-quest__balance {
-  margin: 0;
-  color: var(--color-ink-muted);
-  font: 600 12px / 14px var(--sans);
 }
 
 /* ставка и дедлайн занимают равные колонки и переносятся при нехватке места */
@@ -292,10 +234,6 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   align-items: start;
   gap: var(--space-16);
-}
-
-.create-quest__box input[type="datetime-local"] {
-  color-scheme: dark;
 }
 
 .create-quest__judges,
@@ -361,15 +299,6 @@
   font: 600 12px / 14px var(--sans);
 }
 
-/* низкий уровень подсвечивается рамкой и подписью */
-.create-quest__box[data-error="true"] {
-  border-color: var(--color-danger);
-}
-
-.create-quest__box[data-error="true"]:focus-within {
-  box-shadow: 0 0 0 3px rgb(255 77 94 / 15%);
-}
-
 .create-quest__judge-error {
   flex-shrink: 0;
   color: var(--color-danger);
@@ -405,67 +334,4 @@
   gap: var(--space-12);
   padding-block-end: 4px;
   padding-inline-end: 4px;
-}
-
-.create-quest__actions .create-quest__cancel,
-.create-quest__actions .create-quest__submit {
-  box-sizing: border-box;
-  display: inline-grid;
-  place-items: center;
-  min-block-size: 48px;
-  padding: 0 16px;
-  border: 2px solid var(--color-line);
-  border-radius: 0;
-  box-shadow: 4px 4px 0 #000;
-  font: 700 16px / 20px var(--heading);
-  text-decoration: none;
-}
-
-.create-quest__actions .create-quest__cancel {
-  min-inline-size: 113px;
-  background: var(--color-surface-raised);
-  color: var(--color-ink);
-}
-
-.create-quest__actions .create-quest__submit {
-  min-inline-size: 169px;
-  border-color: var(--color-neon-cyan);
-  background: var(--color-neon-cyan);
-  color: var(--color-bg);
-}
-
-.create-quest__actions .create-quest__submit:disabled {
-  border-color: transparent;
-  background: color-mix(
-    in srgb,
-    var(--color-neon-cyan) 35%,
-    var(--color-surface)
-  );
-  opacity: 1;
-  cursor: default;
-}
-
-/* поле для описания доказательства занимает всю ширину */
-.create-quest__proof-plan {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: 88px;
-  padding: 12px 14px;
-  border: 2px solid var(--color-line);
-  border-radius: 0;
-  background: var(--color-bg);
-  color: var(--color-ink);
-  font: 600 15px / 24px var(--sans);
-  resize: vertical;
-}
-
-.create-quest__proof-plan::placeholder {
-  color: #5d5990;
-  opacity: 1;
-}
-
-.create-quest__proof-plan:focus-visible {
-  border-color: var(--color-neon-cyan);
-  outline: 0;
-  box-shadow: 0 0 0 3px rgb(61 245 255 / 15%);
 }

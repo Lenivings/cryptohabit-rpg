@@ -1,15 +1,7 @@
 import { formatUnits } from "viem";
 import { questCategoryLabels, questStatuses, type Quest } from "../types/quest";
+import { Button, StatusBadge } from "./ui";
 import "../styles/judge-panel.css";
-
-// подпись и цвет плашки зависят от статуса квеста
-const cardStatuses = {
-  [questStatuses.Active]: { label: "Активен", tone: "active" },
-  [questStatuses.ProofSubmitted]: { label: "Голосование", tone: "voting" },
-  [questStatuses.Completed]: { label: "Выполнен", tone: "completed" },
-  [questStatuses.Failed]: { label: "Провален", tone: "failed" },
-  [questStatuses.Expired]: { label: "Ничья", tone: "draw" },
-} as const;
 
 type QuestCardProps = {
   id: bigint;
@@ -18,7 +10,6 @@ type QuestCardProps = {
 };
 
 export default function QuestCard({ id, quest, now }: QuestCardProps) {
-  const status = cardStatuses[quest.status];
   const questHref = `#quest/${id}`;
 
   // итоговый статус определяет подпись голосования и сообщение о ставке
@@ -79,9 +70,8 @@ export default function QuestCard({ id, quest, now }: QuestCardProps) {
         <span className="judge-card__sphere">
           {questCategoryLabels[quest.category]}
         </span>
-        <span className="judge-card__badge" data-tone={status.tone}>
-          {status.label}
-        </span>
+          {/* подпись и цвет плашки StatusBadge выбирает по статусу сам */}
+          <StatusBadge status={quest.status} />
       </div>
 
       <h2 className="judge-card__title">
@@ -143,13 +133,14 @@ export default function QuestCard({ id, quest, now }: QuestCardProps) {
       {isFailed ? (
         <p className="judge-card__note">Ставка ушла в казну гильдии</p>
       ) : (
-        <a
-          className="judge-card__button"
+        // кнопка-ссылка на страницу квеста: циан, if можно отправить пруф
+        <Button
           href={questHref}
-          data-variant={canSendProof ? "primary" : "secondary"}
+          variant={canSendProof ? "primary" : "secondary"}
+          fullWidth
         >
           {actionLabel}
-        </a>
+        </Button>
       )}
     </article>
   );

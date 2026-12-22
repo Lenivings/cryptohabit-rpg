@@ -66,22 +66,6 @@
   text-transform: none;
 }
 
-.quest-details__badge--active {
-  color: var(--color-neon-cyan);
-}
-
-.quest-details__badge--voting {
-  color: var(--color-neon-magenta);
-}
-
-.quest-details__badge--completed {
-  color: var(--color-acid);
-}
-
-.quest-details__badge--failed {
-  color: var(--color-danger);
-}
-
 .quest-details__title-line {
   display: flex;
   flex-wrap: wrap;
@@ -103,48 +87,15 @@
   letter-spacing: 0;
 }
 
-/* наклон применяется к фону и тени плашки */
+/* плашка ставки (AngledBanner) не сжимается; справа место под скос и тень */
 .quest-details__stake {
-  position: relative;
-  isolation: isolate;
-  box-sizing: border-box;
-  max-inline-size: 100%;
-  padding: var(--space-8) var(--space-24);
-  color: var(--color-bg);
-  font-family: var(--heading);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 28px;
-  letter-spacing: 0;
-  text-align: center;
+  flex-shrink: 0;
+  margin-inline-end: var(--space-16);
 }
 
-.quest-details__stake::before,
-.quest-details__stake::after {
-  position: absolute;
-  inset: 0 -5px;
-  clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%);
-  content: "";
-}
-
-.quest-details__stake::before {
-  z-index: -2;
-  background: var(--color-neon-cyan);
-  transform: translate(6px, 6px);
-}
-
-.quest-details__stake::after {
-  z-index: -1;
-  background: var(--color-gold);
-}
-
-/* у закрытой ничьей цвет плашки и ее тени берется из нейтрального варианта макета */
-.quest-details__stake[data-tone="draw"]::before {
-  background: var(--color-line);
-}
-
-.quest-details__stake[data-tone="draw"]::after {
-  background: #b8b4e8;
+/* лента «осторожно» под заголовком квеста */
+.quest-details__hazard {
+  margin-block: var(--space-24) var(--space-12);
 }
 
 /* пруф и сроки занимают левую колонку, судьи - правую */
@@ -964,11 +915,6 @@
   color: var(--color-danger);
 }
 
-/* у ничьей нейтральная плашка, возврат ставки выделяется золотым */
-.quest-details__badge--draw {
-  color: var(--color-ink-muted);
-}
-
 .quest-details__totals dd[data-tone="gold"] {
   color: var(--color-gold);
 }
@@ -1020,17 +966,12 @@
 }
 
 /* заголовки обоих итогов занимают одинаковое место над строкой показателей */
+/* внутри заголовка итога стоит AngledBanner, он задаёт цвет и шрифт */
 .quest-details__outcome-summary h2 {
   display: flex;
   align-items: center;
   min-block-size: 44px;
   margin: 0 0 var(--space-16);
-  color: var(--color-acid);
-  font: 600 22px / 28px var(--heading);
-}
-
-.quest-details__outcome-summary[data-outcome="failure"] h2 {
-  color: var(--color-danger);
 }
 
 /* на широкой панели кнопка стоит справа, при нехватке места переносится под суммы */

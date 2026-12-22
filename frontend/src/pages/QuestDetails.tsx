@@ -2,6 +2,12 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { formatUnits, isAddressEqual } from "viem";
 import { useAccount } from "wagmi";
 import QuestProgressResult from "../components/QuestProgressResult";
+import {
+  AngledBanner,
+  CountUp,
+  HazardTape,
+  StatusBadge,
+} from "../components/ui";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
 import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import { useQuest, useQuestRewardAmounts } from "../hooks/useQuests";
@@ -14,15 +20,6 @@ type QuestDetailsProps = {
   questId: bigint;
   onBackToBoard: () => void;
 };
-
-// подпись и цвет статуса выбираются по состоянию квеста
-const statusBadges = {
-  [questStatuses.Active]: { label: "Активен", tone: "active" },
-  [questStatuses.ProofSubmitted]: { label: "Голосование", tone: "voting" },
-  [questStatuses.Completed]: { label: "Выполнен", tone: "completed" },
-  [questStatuses.Failed]: { label: "Провален", tone: "failed" },
-  [questStatuses.Expired]: { label: "Ничья", tone: "draw" },
-} as const;
 
 const webProofPrefix = /^https?:\/\//i;
 
@@ -196,7 +193,6 @@ export default function QuestDetails({
 
   const { quest, votingDeadline, createdAt, proofSubmittedAt, judgeVotes } =
     entry;
-  const statusBadge = statusBadges[quest.status];
 
   // сумма ставки форматируется один раз для плашки и карточки судей
   const stakeLabel = `${formatUnits(quest.stake, 18)} GOLD`;
@@ -204,7 +200,7 @@ export default function QuestDetails({
   // пока правила выплат загружаются, вместо суммы показывается прочерк
   const successReturnLabel =
     successReturn === undefined
-      ? "—"
+      ? "-"
       : `${formatUnits(successReturn, 18)} GOLD`;
 
   // большинство считается от числа назначенных судей
@@ -283,7 +279,7 @@ export default function QuestDetails({
   const displayedJudgeReward = votingEndedWithoutMajority ? 0n : judgeReward;
   const judgeRewardLabel =
     displayedJudgeReward === undefined
-      ? "—"
+      ? "-"
       : `${formatUnits(displayedJudgeReward, 18)} GOLD`;
 
   // оба просроченных состояния используют один блок с кнопкой завершения
@@ -404,23 +400,29 @@ export default function QuestDetails({
             <span className="quest-details__badge quest-details__badge--sphere">
               {questCategoryLabels[quest.category]}
             </span>
-            <span
-              className={`quest-details__badge quest-details__badge--${statusBadge.tone}`}
-            >
-              {statusBadge.label}
-            </span>
+            {/* подпись и цвет статуса StatusBadge выбирает сам */}
+            <StatusBadge status={quest.status} />
           </div>
 
           <div className="quest-details__title-line">
             <h1 id="quest-details-title">{quest.description}</h1>
-            <span
+            {/* ставка - золотая скошенная плашка, у ничьей лавандовая */}
+            <AngledBanner
               className="quest-details__stake"
-              data-tone={isDraw ? "draw" : undefined}
+              tone={isDraw ? "draw" : "gold"}
             >
               {stakeLabel}
-            </span>
+            </AngledBanner>
           </div>
         </header>
+
+        {/* лента «осторожно»: жёлтая, если дедлайн или голосование прошли
+            и квест провален; лавандовая у ничьей */}
+        {(showExpiredNotice || isFailed) && (
+          // при провале лента один раз вздрагивает
+          <HazardTape className="quest-details__hazard" shake={isFailed} />
+        )}
+        {isDraw && <HazardTape className="quest-details__hazard" tone="draw" />}
 
         {isProofPeriodOpen && (
           <p className="quest-details__deadline-countdown" role="timer">
@@ -502,7 +504,12 @@ export default function QuestDetails({
               isFailed ? "Итог проваленного квеста" : "Итог выполненного квеста"
             }
           >
-            <h2>{isFailed ? "Квест провален" : "Квест выполнен!"}</h2>
+            {/* заголовок итога - скошенный баннер: маджента или красный */}
+            <h2>
+              <AngledBanner tone={isFailed ? "danger" : "magenta"}>
+                {isFailed ? "Квест провален" : "Квест выполнен!"}
+              </AngledBanner>
+            </h2>
 
             <div className="quest-details__outcome-row">
               <dl>
@@ -510,23 +517,34 @@ export default function QuestDetails({
                   <dt>{isFailed ? "В казну гильдии" : "Вернулось"}</dt>
                   {/* при провале списывается ставка из записи квеста, а при успехе возвращается ставка с бонусом */}
                   <dd data-tone={isFailed ? "danger" : "gold"}>
-                    {isFailed
-                      ? `−${stakeLabel}`
-                      : successReturn === undefined
-                        ? "—"
-                        : `+${successReturnLabel}`}
+                    {/* сумма набегает от 0 (CountUp); при провале - красный минус */}
+                    {isFailed ? (
+                      <CountUp
+                        value={Number(formatUnits(quest.stake, 18))}
+                        prefix="−"
+                        suffix=" GOLD"
+                      />
+                    ) : successReturn === undefined ? (
+                      "-"
+                    ) : (
+                      <CountUp
+                        value={Number(formatUnits(successReturn, 18))}
+                        prefix="+"
+                        suffix=" GOLD"
+                      />
+                    )}
                   </dd>
                 </div>
 
                 {/* тестовые записи не содержат фактических изменений опыта и здоровья после закрытия */}
                 <div>
                   <dt>Опыт</dt>
-                  <dd data-tone={isFailed ? "danger" : "xp"}>—</dd>
+                  <dd data-tone={isFailed ? "danger" : "xp"}>-</dd>
                 </div>
 
                 <div>
                   <dt>Здоровье</dt>
-                  <dd data-tone={isFailed ? "danger" : "hp"}>—</dd>
+                  <dd data-tone={isFailed ? "danger" : "hp"}>-</dd>
                 </div>
               </dl>
 
@@ -759,7 +777,7 @@ export default function QuestDetails({
                     {hasWinningMajority ? "Судьям «За»" : "Судьям «Против»"}
                   </dt>
                   <dd>
-                    {judgeReward === undefined ? "—" : `по ${judgeRewardLabel}`}
+                    {judgeReward === undefined ? "-" : `по ${judgeRewardLabel}`}
                   </dd>
                 </div>
               )}

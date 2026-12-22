@@ -5,6 +5,7 @@ import { questCategoryLabels, questStatuses } from "../types/quest";
 import VoteDialog from "../components/VoteDialog";
 import { useQuests, type QuestWithVotingDeadline } from "../hooks/useQuests";
 import "../styles/judge-panel.css";
+import { GlitchTitle } from "../components/ui";
 
 type JudgeFilter = "waiting" | "voted" | "closed";
 
@@ -287,7 +288,7 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
   return (
     <section className="judge-panel">
       <header className="judge-panel__heading">
-        <h1 className="judge-panel__title">Судейство</h1>
+        <GlitchTitle className="judge-panel__title">Судейство</GlitchTitle>
         <p className="judge-panel__intro">
           Квесты, где тебя выбрали судьёй. Голосуй по пруфу, голос изменить
           нельзя.
