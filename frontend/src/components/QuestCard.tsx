@@ -1,6 +1,6 @@
 import { formatUnits } from "viem";
 import { questCategoryLabels, questStatuses, type Quest } from "../types/quest";
-import { Button, StatusBadge } from "./ui";
+import { Button, StatusBadge, questTitleTransitionName } from "./ui";
 import "../styles/judge-panel.css";
 
 type QuestCardProps = {
@@ -76,7 +76,12 @@ export default function QuestCard({ id, quest, now }: QuestCardProps) {
         <StatusBadge status={quest.status} />
       </div>
 
-      <h2 className="judge-card__title">
+      {/* общее имя с заголовком страницы квеста: при переходе заголовок
+          перелетает из карточки на страницу (withViewTransition) */}
+      <h2
+        className="judge-card__title"
+        style={{ viewTransitionName: questTitleTransitionName(id) }}
+      >
         <a href={questHref}>{quest.description}</a>
       </h2>
 
