@@ -160,18 +160,3 @@
 .inventory__collection-caption[data-opened] {
   color: var(--color-ink);
 }
-
-/* у одной карты нет соседей для перелистывания */
-.inventory__ring-single .ui-rings__nav {
-  display: none;
-}
-
-/* сообщение занимает место кольца, когда фильтр ничего не нашел */
-.inventory__ring-empty {
-  display: grid;
-  place-items: center;
-  min-height: 200px;
-  margin: 0;
-  color: var(--color-ink-muted);
-  text-align: center;
-}

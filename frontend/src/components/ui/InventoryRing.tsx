@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import InspectPortal from "./InspectPortal";
 import Portal from "./Portal";
 import SealedFlip from "./SealedFlip";
@@ -39,8 +46,27 @@ type InventoryRingProps = {
   className?: string;
 };
 
-// радиус кольца - то же число, что --ring-radius в ui.css
-const RING_RADIUS = 370;
+// радиус кольца считается по числу карт: соседние карты стоят на
+// расстоянии CARD_SPACING по кругу (портал 220px + просвет), поэтому
+// кольцо из 10, 6 или 4 карт остаётся кольцом; не меньше MIN_RADIUS.
+// 10 карт → ~390px. Значение уходит в ui.css как --ring-radius
+const CARD_SPACING = 240;
+const MIN_RADIUS = 300;
+
+function ringRadius(cards: number) {
+  if (cards < 3) return MIN_RADIUS;
+  return Math.max(
+    MIN_RADIUS,
+    Math.round(CARD_SPACING / (2 * Math.sin(Math.PI / cards))),
+  );
+}
+
+// перетаскивание: сколько градусов поворота на 1px движения мышки,
+// с какого сдвига (px) нажатие считается перетаскиванием, а не кликом,
+// и насколько кольцо докручивается по инерции после отпускания
+const DRAG_DEG_PER_PX = 0.25;
+const DRAG_THRESHOLD = 6;
+const DRAG_INERTIA = 0.3;
 // скорость вращения: 6 гр. в секунду - полный оборот за 60 с
 const SPIN_DEG_PER_SEC = 6;
 // карта считается задней, когда повёрнута от зрителя больше чем на 90 гр.
@@ -65,6 +91,7 @@ export default function InventoryRing({
   const ringCount = rings.length;
   // угол между соседними картами: 360 гр. / 10 = 36 гр.
   const angle = 360 / perRing;
+  const radius = ringRadius(perRing);
 
   // этаж, на который смотрим: 0 - верхний, 1 - нижний
   const [row, setRow] = useState(0);
@@ -98,6 +125,16 @@ export default function InventoryRing({
   const speed = useRef(1);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const hovered = useRef(false);
+  // перетаскивание: кто тянет, откуда, скорость; null - никто не тянет
+  const drag = useRef<{
+    pointer: number;
+    startX: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    active: boolean;
+  } | null>(null);
+  const justDragged = useRef(false);
   const pausedRef = useRef(paused);
   const rowRef = useRef(row);
   const hasNewRef = useRef(hasNew);
@@ -133,6 +170,7 @@ export default function InventoryRing({
       // «уменьшить движение»)
       const stop =
         hovered.current ||
+        drag.current !== null ||
         pausedRef.current ||
         hasNewRef.current ||
         prefersReducedMotion();
@@ -154,7 +192,7 @@ export default function InventoryRing({
       tracks.current.forEach((track, index) => {
         if (!track) return;
         const turn = spin.current[index] + nudge.current[index];
-        track.style.transform = `translateZ(${-RING_RADIUS}px) rotateY(${turn}deg)`;
+        track.style.transform = `translateZ(${-radius}px) rotateY(${turn}deg)`;
 
         // Задние карты делаем inert - их нельзя навести, кликнуть и выбрать Tab
         Array.from(track.children).forEach((slot, slotIndex) => {
@@ -182,7 +220,7 @@ export default function InventoryRing({
     frame = requestAnimationFrame(loop);
 
     return () => cancelAnimationFrame(frame);
-  }, [ringCount, angle]);
+  }, [ringCount, angle, radius]);
 
   // появилась новая карта: поворачиваем её кольцо так, чтобы она
   // встала прямо перед игроком (кратчайшим путём)
@@ -202,12 +240,90 @@ export default function InventoryRing({
     nudgeTarget.current[row] += direction * angle;
   };
 
+  // Перетаскивание мышкой или пальцем: кольцо крутится вслед за курсором
+  // по своей траектории, после отпускания докручивается по инерции.
+  // Пока сдвиг меньше DRAG_THRESHOLD, это обычный клик по карте.
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    // стрелки и Inspect - свои кнопки, их не перетаскиваем
+    const target = event.target as Element;
+    if (target.closest(".ui-rings__nav, .ui-inspect")) return;
+    drag.current = {
+      pointer: event.pointerId,
+      startX: event.clientX,
+      lastX: event.clientX,
+      lastTime: event.timeStamp,
+      velocity: 0,
+      active: false,
+    };
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = drag.current;
+    if (!state || event.pointerId !== state.pointer) return;
+
+    if (!state.active) {
+      if (Math.abs(event.clientX - state.startX) < DRAG_THRESHOLD) return;
+      // это перетаскивание: дальнейшие события мышки идут к кольцу,
+      // даже если курсор ушёл с него; клик по карте не сработает
+      state.active = true;
+      state.lastX = event.clientX;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.dataset.dragging = "";
+      return;
+    }
+
+    // поворот вслед за курсором: вправо - кольцо крутится вправо
+    const degrees = (event.clientX - state.lastX) * DRAG_DEG_PER_PX;
+    nudge.current[row] += degrees;
+    nudgeTarget.current[row] += degrees;
+    // скорость (гр./с) для инерции, сглаженная по последним движениям
+    const seconds = Math.max(event.timeStamp - state.lastTime, 1) / 1000;
+    state.velocity = state.velocity * 0.6 + (degrees / seconds) * 0.4;
+    state.lastX = event.clientX;
+    state.lastTime = event.timeStamp;
+  };
+
+  const onPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = drag.current;
+    if (!state || event.pointerId !== state.pointer) return;
+    drag.current = null;
+    if (!state.active) return;
+
+    // инерция: цель уходит дальше по скорости, nudge плавно догоняет
+    const coast = Math.max(-180, Math.min(180, state.velocity * DRAG_INERTIA));
+    nudgeTarget.current[row] += coast;
+    // клик, который браузер пришлёт сразу за отпусканием, гасим;
+    // следующий настоящий клик уже работает
+    justDragged.current = true;
+    window.setTimeout(() => (justDragged.current = false), 0);
+    delete event.currentTarget.dataset.dragging;
+  };
+
+  // клик сразу после перетаскивания не открывает и не переворачивает карту
+  const onClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!justDragged.current) return;
+    justDragged.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   return (
     <section
       className={["ui-rings", className].filter(Boolean).join(" ")}
       aria-label="Коллекция предметов"
-      // --ring-row: на какой этаж смотрим, по нему ui.css сдвигает сцену
-      style={{ "--ring-row": row } as CSSProperties}
+      // --ring-row: на какой этаж смотрим, по нему ui.css сдвигает сцену;
+      // --ring-radius: радиус кольца под число карт
+      style={
+        { "--ring-row": row, "--ring-radius": `${radius}px` } as CSSProperties
+      }
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onClickCapture={onClickCapture}
+      // картинки предметов не тащатся браузером как файл
+      onDragStart={(event) => event.preventDefault()}
       // наведение мышкой останавливает вращение, уход - запускает снова
       onMouseEnter={() => (hovered.current = true)}
       onMouseLeave={() => (hovered.current = false)}

@@ -505,7 +505,7 @@
   inline-size: 100%;
   block-size: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.4, 0.1, 0.2, 1);
+  transition: transform 0.6s var(--ease-turn);
 }
 
 .ui-sealed[data-flipped] .ui-sealed__inner {
@@ -634,7 +634,7 @@
    мягкое свечение цвета линий, «?» сдвигается и наклоняется на 7 гр. */
 .ui-sealed__inner {
   transition:
-    transform 0.6s cubic-bezier(0.4, 0.1, 0.2, 1),
+    transform 0.6s var(--ease-turn),
     translate 0.2s ease-out;
 }
 
@@ -1000,7 +1000,7 @@
   block-size: 100%;
   background: var(--item-color);
   transform-origin: left;
-  animation: ui-item-view-fill 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: ui-item-view-fill 0.5s var(--ease-out) both;
   animation-delay: calc(150ms + var(--i) * 80ms);
 }
 
@@ -1086,7 +1086,8 @@
 
 /* весь цилиндр: сцена + стрелки поверх неё */
 .ui-rings {
-  /* радиус такой, чтобы соседние порталы 220px не налезали друг на друга */
+  /* радиус задаёт InventoryRing.tsx по числу карт (10 карт → ~390px),
+     чтобы соседние порталы 220px не налезали друг на друга */
   --ring-radius: 370px;
   /* расстояние между этажами: портал 320px + 80px просвета */
   --floor-step: 400px;
@@ -1111,7 +1112,7 @@
   overflow: hidden;
   perspective: 1400px;
   perspective-origin: 50% var(--ring-focus);
-  transition: perspective-origin 0.7s cubic-bezier(0.4, 0.1, 0.2, 1);
+  transition: perspective-origin 0.7s var(--ease-turn);
   mask-image: linear-gradient(
     180deg,
     transparent 0,
@@ -1133,7 +1134,7 @@
         var(--floor-step)
     )
   );
-  transition: transform 0.7s cubic-bezier(0.4, 0.1, 0.2, 1);
+  transition: transform 0.7s var(--ease-turn);
 }
 
 /* этаж: точка в центре сцены, сдвинутая вниз на свой номер этажа */
@@ -1199,7 +1200,7 @@
 .ui-rings__nav[data-side="left"],
 .ui-rings__nav[data-side="right"] {
   top: calc(var(--ring-focus) - 20px);
-  transition: top 0.7s cubic-bezier(0.4, 0.1, 0.2, 1);
+  transition: top 0.7s var(--ease-turn);
 }
 
 .ui-rings__nav[data-side="left"] {
@@ -1248,14 +1249,28 @@
 .ui-ring-item:focus-visible {
   outline: 2px solid var(--color-neon-cyan);
   outline-offset: 6px;
+  /* кольцо можно тянуть мышкой; по вертикали страница прокручивается */
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+/* тянем: курсор «кулак», текст и картинки не выделяются */
+.ui-rings[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.ui-rings[data-dragging] .ui-ring-item,
+.ui-rings[data-dragging] .ui-sealed {
+  cursor: grabbing;
+}
+
+.ui-rings img {
+  -webkit-user-drag: none;
 }
 
 /* узкий экран: цилиндр меньше */
 @media (max-width: 960px) {
-  .ui-rings {
-    --ring-radius: 260px;
-  }
-
   .ui-rings__stage {
     scale: 0.8;
   }
@@ -1732,12 +1747,11 @@
 /* портал выплывает из глубины: сначала мелкий и полупрозрачный
    (как кадры Inspect-2/3 с opacity 0.7), комната «углубляется» */
 .ui-inspect__portal {
-  animation: ui-inspect-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: ui-inspect-in 0.6s var(--ease-out) backwards;
 }
 
 .ui-inspect__portal .ui-portal__box {
-  animation: ui-inspect-deepen 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s
-    backwards;
+  animation: ui-inspect-deepen 0.8s var(--ease-out) 0.1s backwards;
 }
 
 @keyframes ui-inspect-in {
@@ -1870,7 +1884,7 @@
 /* портал выезжает из глубины (0,3 с), с лёгким перелётом */
 .ui-loot__portal {
   position: relative;
-  animation: ui-loot-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.3s backwards;
+  animation: ui-loot-in 0.6s var(--ease-back) 0.3s backwards;
 }
 
 @keyframes ui-loot-in {
@@ -1882,8 +1896,7 @@
 
 /* комната «углубляется»: стены сначала сплющены, потом уходят вглубь */
 .ui-loot .ui-portal__box {
-  animation: ui-inspect-deepen 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s
-    backwards;
+  animation: ui-inspect-deepen 0.8s var(--ease-out) 0.5s backwards;
 }
 
 /* стеклянные панели разъезжаются: сначала обе в центре карты,
@@ -1891,13 +1904,13 @@
    появляется вместе с названием (1,9 с) */
 .ui-loot .ui-portal__panel--name {
   animation:
-    ui-loot-panel-top 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s backwards,
+    ui-loot-panel-top 0.45s var(--ease-out) 0.9s backwards,
     ui-loot-text 0.3s ease-out 1.9s backwards;
 }
 
 .ui-loot .ui-portal__panel--info {
   animation:
-    ui-loot-panel-bottom 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s backwards,
+    ui-loot-panel-bottom 0.45s var(--ease-out) 0.9s backwards,
     ui-loot-text 0.3s ease-out 1.9s backwards;
 }
 
@@ -1995,7 +2008,7 @@
 
 .ui-loot[data-rarity="epic"] .ui-loot__portal {
   animation:
-    ui-loot-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.3s backwards,
+    ui-loot-in 0.6s var(--ease-back) 0.3s backwards,
     ui-loot-shake 0.45s ease-in-out 1.45s;
 }
 
