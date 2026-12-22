@@ -1,0 +1,148 @@
+/* обложка занимает весь экран и центрирует содержимое */
+.welcome-cover {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-block-size: 100svh;
+  padding: clamp(24px, 5vw, 64px);
+  background: var(--color-bg) url("/assets/bg/Cover.png") center / cover
+    no-repeat;
+}
+
+/* точечная текстура лежит поверх фона, под текстом и кнопкой */
+.welcome-cover::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("/assets/bg/dot-tile.png") repeat;
+  opacity: 0.2;
+  pointer-events: none;
+  content: "";
+}
+
+.welcome-cover__content {
+  display: grid;
+  justify-items: center;
+  inline-size: min(100%, 1120px);
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.welcome-cover__prompt {
+  color: var(--color-ink-muted);
+  font: 400 clamp(14px, 1.54vw, 24.63px) / 1.35 var(--mono);
+  letter-spacing: 0.1em;
+}
+
+/* цветные тени заголовка остаются неподвижными */
+.welcome-cover__title.ui-glitch {
+  max-inline-size: 100%;
+  margin: clamp(16px, 2.4vw, 38px) 0 0;
+  font: 400 clamp(16px, 5vw, 80px) / 1.25 var(--pixel);
+  overflow-wrap: anywhere;
+  text-shadow:
+    -0.125em 0 var(--color-neon-cyan),
+    0.1em 0 var(--color-neon-magenta);
+}
+
+.welcome-cover__title.ui-glitch::before,
+.welcome-cover__title.ui-glitch::after {
+  animation: none;
+  content: none;
+}
+
+.welcome-cover__tagline {
+  margin-block-start: clamp(12px, 1.25vw, 20px);
+  color: var(--color-ink-muted);
+  font: 600 clamp(18px, 2vw, 32px) / 1.2 var(--heading);
+}
+
+.welcome-cover__habit {
+  color: var(--color-neon-cyan);
+}
+
+.welcome-cover__stake {
+  color: var(--color-gold);
+}
+
+.welcome-cover__loot {
+  color: var(--color-neon-magenta);
+}
+
+/* на узком экране карточки переносятся и остаются по центру */
+.welcome-cover__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(12px, 1.75vw, 28px);
+  inline-size: min(100%, 712px);
+  margin: clamp(32px, 4.6vw, 74px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-cover__item {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: clamp(84px, 7.5vw, 120px);
+  aspect-ratio: 1;
+  padding: 10px;
+  border: 2px solid var(--rarity-common);
+  background: var(--color-bg);
+  box-shadow: var(--rarity-common-glow);
+}
+
+.welcome-cover__item[data-rarity="rare"] {
+  border-color: var(--rarity-rare);
+  box-shadow: var(--rarity-rare-glow);
+}
+
+.welcome-cover__item[data-rarity="epic"] {
+  border-color: var(--rarity-epic);
+  box-shadow: var(--rarity-epic-glow);
+}
+
+/* рамка щита выше остальных, отступ учитывается при переносе */
+.welcome-cover__item[data-raised="true"] {
+  margin-block-end: clamp(12px, 2.125vw, 34px);
+}
+
+.welcome-cover__item img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.welcome-cover__connect.ui-button {
+  inline-size: min(100%, 367px);
+  min-block-size: clamp(48px, 4.8vw, 77px);
+  margin-block-start: clamp(32px, 5.7vw, 91px);
+  box-shadow: 6px 6px 0 #000;
+  font-size: clamp(16px, 1.6vw, 25px);
+  white-space: normal;
+}
+
+/* на телефоне карточки стоят ровными рядами */
+@media (max-width: 540px) {
+  .welcome-cover__items {
+    inline-size: min(100%, 280px);
+    gap: var(--space-12);
+    margin-block-start: var(--space-24);
+  }
+
+  .welcome-cover__item {
+    inline-size: 76px;
+    padding: var(--space-8);
+  }
+
+  .welcome-cover__item[data-raised="true"] {
+    margin-block-end: 0;
+  }
+}
