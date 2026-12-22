@@ -22,6 +22,7 @@ import { useSubmitProof } from "../hooks/useSubmitProof";
 import { useQuestRewardPreview } from "../hooks/useStats";
 import { questCategoryLabels, questStatuses } from "../types/quest";
 import "../styles/quest-details.css";
+import { getProofImageURL, getWebProofURL } from "../utils/proof";
 
 type QuestDetailsProps = {
   questId: bigint;
@@ -29,24 +30,6 @@ type QuestDetailsProps = {
   // кнопка «В инвентарь» в конце анимации нового предмета
   onOpenInventory?: () => void;
 };
-
-const webProofPrefix = /^https?:\/\//i;
-
-// превью показывается для прямых ссылок http и https на изображения
-function getProofImageURL(proofURI: string) {
-  if (!webProofPrefix.test(proofURI)) return null;
-
-  try {
-    const url = new URL(proofURI);
-
-    // расширение берется из пути без параметров ссылки
-    return /\.(?:png|jpe?g|webp|gif|avif)$/i.test(url.pathname)
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 const judgeVoteLabels = {
   for: "За",
@@ -196,18 +179,12 @@ export default function QuestDetails({
     (quest.status === questStatuses.Active || Boolean(quest.proofURI)) &&
     (judgeVotes !== undefined || votesCast === 0n);
 
-  // кликабельными становятся только ссылки http и https
-  const hasWebProof = webProofPrefix.test(quest.proofURI);
-
+  const proofURL = getWebProofURL(quest.proofURI);
   const proofImageURL = getProofImageURL(quest.proofURI);
 
   // ошибка одной картинки не мешает показать пруф с другим адресом
   const visibleProofImage =
     proofImageURL !== failedProofImage ? proofImageURL : null;
-
-  // в подписи скрывается протокол, в href сохраняется полный адрес
-  const proofLinkLabel =
-    quest.proofURI.replace(webProofPrefix, "") || quest.proofURI;
 
   // время отправки отображается, если у пруфа сохранена дата
   const proofSubmittedDate =
@@ -519,9 +496,13 @@ export default function QuestDetails({
 
             {quest.proofURI ? (
               <p>
-                {hasWebProof ? (
-                  <a href={quest.proofURI} target="_blank" rel="noreferrer">
-                    {proofLinkLabel}
+                {proofURL ? (
+                  <a
+                    href={proofURL.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Открыть пруф
                   </a>
                 ) : (
                   quest.proofURI
@@ -532,22 +513,14 @@ export default function QuestDetails({
             )}
 
             {(hasClosedVoting || isVotingOpen || votingEndedWithoutMajority) &&
-              quest.proofURI && (
-                <div
-                  className="quest-details__proof-preview"
-                  data-kind={visibleProofImage ? "image" : undefined}
-                >
-                  {visibleProofImage ? (
-                    <img
-                      src={visibleProofImage}
-                      alt="Изображение пруфа квеста"
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      onError={() => setFailedProofImage(visibleProofImage)}
-                    />
-                  ) : (
-                    "Скриншот / картинка пруфа"
-                  )}
+              visibleProofImage && (
+                <div className="quest-details__proof-preview">
+                  <img
+                    src={visibleProofImage}
+                    alt="Изображение пруфа квеста"
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedProofImage(visibleProofImage)}
+                  />
                 </div>
               )}
 
@@ -584,8 +557,7 @@ export default function QuestDetails({
                     className="quest-details__proof-hint"
                     id="quest-proof-hint"
                   >
-                    Фото, репозиторий, трекер. Отправить можно один раз и только
-                    до дедлайна
+                    Ссылка на GitHub, трекер или картинку (.png, .jpg, .webp…)
                   </p>
                 </div>
 
