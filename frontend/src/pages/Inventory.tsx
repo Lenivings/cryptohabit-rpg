@@ -25,7 +25,7 @@ export default function Inventory() {
 
   // открытые предметы и их количество читаются из GuildRewards;
   // markSeen отмечает новый предмет увиденным после переворота карты
-  const { owned: openedItems, counts, markSeen } = useOwnedItems();
+  const { owned: openedItems, catalog, counts, markSeen } = useOwnedItems();
   const openedCount = openedItems.length;
 
   // предмет в крупном просмотре (ItemView) и карта, по которой кликнули:
@@ -47,14 +47,17 @@ export default function Inventory() {
     item: openedItems.find((item) => item.id === id),
   }));
 
-  // вкладка «все» показывает кольцо полной коллекции
-  // фильтр по редкости оставляет в кольце только полученные предметы этой редкости
+  // вкладка «все» показывает кольцо полной коллекции (2 кольца по 10);
+  // фильтр по редкости показывает ВСЕ карты этой редкости на своих местах:
+  // полученные открыты, остальные закрыты «?». Редкость закрытой карты
+  // берётся из каталога метаданных (common 1–10, rare 11–16, epic 17–20),
+  // кольцо подстраивает радиус под число карт (10, 6 или 4)
+  
+  const rarityById = new Map(catalog?.map((item) => [item.id, item.rarity]));
   const ringSlots =
     activeFilter === "all"
       ? slots
-      : slots.filter(({ item }) => item?.rarity === activeFilter);
-
-  const hasSingleRingItem = ringSlots.length === 1;
+      : slots.filter(({ id }) => rarityById.get(id) === activeFilter);
 
   return (
     <section className="inventory">
@@ -94,22 +97,18 @@ export default function Inventory() {
         })}
       </div>
 
-      {/* на вкладке "все" два кольца показывают всю коллекцию
-    фильтр по редкости оставляет только полученные предметы выбранной редкости */}
+      {/* на вкладке «Все» два кольца показывают всю коллекцию,
+          фильтр - одно кольцо из всех карт выбранной редкости */}
       <div className="inventory__ring">
-        {ringSlots.length > 0 ? (
+        {/* пока каталог грузится, кольца с фильтром нет */}
+        {ringSlots.length > 0 && (
           <InventoryRing
             key={activeFilter}
             slots={ringSlots}
             perRing={Math.min(ringSlots.length, 10)}
-            paused={viewed !== null || hasSingleRingItem}
-            className={hasSingleRingItem ? "inventory__ring-single" : undefined}
+            paused={viewed !== null}
             onRevealed={markSeen}
           />
-        ) : (
-          <p className="inventory__ring-empty" role="status">
-            У тебя пока нет предметов этой редкости.
-          </p>
         )}
       </div>
 
