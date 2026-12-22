@@ -13,8 +13,11 @@ import "../../styles/ui.css";
 // цилиндром - мягко тормозят и стоят. Задняя сторона кольца видна насквозь:
 // у закрытых карт там оборот «Неизвестный предмет».
 // Закрытый предмет - SealedFlip (клик переворачивает),
-// открытый - Portal Mini; 
-// клик открывает поверх карусели крупный портал InspectPortal 
+// новый (item.isNew) - тоже SealedFlip, но с предметом на обороте: кольцо
+// само поворачивает его к игроку, останавливается, и карта переворачивается;
+// после onRevealed предмет становится обычным открытым;
+// открытый - Portal Mini;
+// клик открывает поверх карусели крупный портал InspectPortal
 // ItemView в карусели не используется - он открывается из квадратиков коллекции под ней.
 
 export type InventorySlot = {
@@ -30,6 +33,8 @@ type InventoryRingProps = {
   paused?: boolean;
   // сколько карт в одном кольце
   perRing?: number;
+  // новая карта перевернулась - отметить предмет увиденным
+  onRevealed?: (id: number) => void;
   className?: string;
 };
 
@@ -40,11 +45,15 @@ const SPIN_DEG_PER_SEC = 6;
 // карта считается задней, когда повёрнута от зрителя больше чем на 90 гр.
 // (косинус её угла меньше 0)
 const BACK_FACING = 0;
+// новая карта переворачивается, когда смотрит на игрока почти прямо:
+// отклонение меньше ~20 гр. (косинус больше 0,94)
+const FRONT_FACING = 0.94;
 
 export default function InventoryRing({
   slots,
   paused = false,
   perRing = 10,
+  onRevealed,
   className,
 }: InventoryRingProps) {
   // режем ячейки на кольца по perRing: 1–10 сверху, 11–20 снизу
@@ -58,6 +67,19 @@ export default function InventoryRing({
 
   // этаж, на который смотрим: 0 - верхний, 1 - нижний
   const [row, setRow] = useState(0);
+  // новые карты, которые сейчас повёрнуты к игроку: им пора переворачиваться
+  const [facingNew, setFacingNew] = useState<number[]>([]);
+  // первая новая карта: кольцо повернёт её к игроку
+  const firstNewIndex = slots.findIndex((slot) => slot.item?.isNew);
+  const hasNew = firstNewIndex !== -1;
+
+  // появилась другая новая карта - переходим на её этаж (меняем state
+  // прямо во время рендера, как советует React, а не в эффекте)
+  const [shownNewIndex, setShownNewIndex] = useState(-1);
+  if (firstNewIndex !== shownNewIndex) {
+    setShownNewIndex(firstNewIndex);
+    if (firstNewIndex !== -1) setRow(Math.floor(firstNewIndex / perRing));
+  }
   // предмет в крупном просмотре Inspect и карта, по которой кликнули
   const [inspected, setInspected] = useState<{
     item: ItemData;
@@ -76,6 +98,15 @@ export default function InventoryRing({
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const hovered = useRef(false);
   const pausedRef = useRef(paused);
+  const rowRef = useRef(row);
+  const hasNewRef = useRef(hasNew);
+  const facingKey = useRef("");
+
+  // цикл анимации читает этаж и «есть новые» из ref
+  useEffect(() => {
+    rowRef.current = row;
+    hasNewRef.current = hasNew;
+  }, [row, hasNew]);
 
   // кольца стоят, пока открыт ItemView снаружи или Inspect внутри
   useEffect(() => {
@@ -98,8 +129,13 @@ export default function InventoryRing({
       last = now;
 
       // скорость плавно идёт к 1 (крутится) или к 0 (мышка над цилиндром,
-      // открыт ItemView, включено «уменьшить движение»)
-      const stop = hovered.current || pausedRef.current || reduceMotion.matches;
+      // открыт ItemView, есть неоткрытая новая карта, включено
+      // «уменьшить движение»)
+      const stop =
+        hovered.current ||
+        pausedRef.current ||
+        hasNewRef.current ||
+        reduceMotion.matches;
       speed.current += ((stop ? 0 : 1) - speed.current) * Math.min(dt * 4, 1);
 
       // верхнее кольцо крутится влево, нижнее вправо
@@ -114,6 +150,7 @@ export default function InventoryRing({
         (value, index) => value + (nudgeTarget.current[index] - value) * ease,
       );
 
+      const nowFacing: number[] = [];
       tracks.current.forEach((track, index) => {
         if (!track) return;
         const turn = spin.current[index] + nudge.current[index];
@@ -125,14 +162,40 @@ export default function InventoryRing({
           const back = facing < BACK_FACING;
           const element = slot as HTMLElement;
           if (element.inert !== back) element.inert = back;
+
+          // новая карта смотрит на игрока, и это этаж, на который смотрим
+          const newId = element.dataset.newId;
+          if (newId && index === rowRef.current && facing > FRONT_FACING) {
+            nowFacing.push(Number(newId));
+          }
         });
       });
+      // React узнаёт о новых картах лицом к игроку, только когда список
+      // поменялся, а не на каждом кадре
+      const key = nowFacing.join(",");
+      if (key !== facingKey.current) {
+        facingKey.current = key;
+        setFacingNew(nowFacing);
+      }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
 
     return () => cancelAnimationFrame(frame);
   }, [ringCount, angle]);
+
+  // появилась новая карта: поворачиваем её кольцо так, чтобы она
+  // встала прямо перед игроком (кратчайшим путём)
+  useEffect(() => {
+    if (firstNewIndex === -1) return;
+    const ring = Math.floor(firstNewIndex / perRing);
+    const index = firstNewIndex % perRing;
+
+    const turnNow = spin.current[ring] + nudgeTarget.current[ring];
+    // угол карты сейчас, приведённый к −180…180
+    const offset = ((((index * angle + turnNow) % 360) + 540) % 360) - 180;
+    nudgeTarget.current[ring] -= offset;
+  }, [firstNewIndex, perRing, angle]);
 
   // стрелки крутят только то кольцо, на которое смотрим
   const turn = (direction: 1 | -1) => {
@@ -170,12 +233,21 @@ export default function InventoryRing({
                   <div
                     key={slot.id}
                     className="ui-rings__slot"
+                    // по data-new-id цикл находит новые карты
+                    data-new-id={slot.item?.isNew ? slot.id : undefined}
                     // карта стоит на своём угле и вынесена на радиус
                     style={
                       { "--slot-angle": `${index * angle}deg` } as CSSProperties
                     }
                   >
-                    {slot.item ? (
+                    {slot.item?.isNew ? (
+                      <SealedFlip
+                        item={slot.item}
+                        isNew
+                        reveal={facingNew.includes(slot.id)}
+                        onRevealed={onRevealed}
+                      />
+                    ) : slot.item ? (
                       <OpenedCard
                         item={slot.item}
                         onOpen={(item, origin) =>

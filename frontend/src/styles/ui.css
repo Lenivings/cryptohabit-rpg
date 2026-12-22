@@ -660,8 +660,96 @@
   transform: translate(3px, -3px) rotate(7deg);
 }
 
-/* при «уменьшить движение» карта меняет сторону без поворота
-   и не прыгает при наведении */
+/* оборот нового предмета: рамка и свечение цвета редкости,
+   иконка 112px в пикселях, название и редкость */
+.ui-sealed__face--item {
+  gap: 8px;
+  padding: 14px 10px;
+  border-color: var(--item-color);
+  background:
+    radial-gradient(
+      circle at 50% 38%,
+      color-mix(in srgb, var(--item-color) 28%, transparent),
+      transparent 62%
+    ),
+    var(--color-surface);
+  box-shadow: 0 0 22px 0 color-mix(in srgb, var(--item-color) 40%, transparent);
+}
+
+.ui-sealed__art {
+  inline-size: 112px;
+  block-size: 112px;
+  image-rendering: pixelated;
+}
+
+.ui-sealed__name {
+  color: var(--color-ink);
+  font: 600 15px / 19px var(--heading);
+  text-align: center;
+}
+
+.ui-sealed__rarity {
+  color: var(--item-color);
+  font: 500 11px / 14px var(--heading);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* вспышка цвета редкости, когда новая карта перевернулась:
+   свет из центра оборота разгорается и гаснет (0,7 с после поворота) */
+.ui-sealed__face--item::after {
+  position: absolute;
+  inset: -3px;
+  border-radius: 14px;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--item-color) 90%, white),
+    color-mix(in srgb, var(--item-color) 50%, transparent) 45%,
+    transparent 75%
+  );
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ui-sealed[data-new][data-flipped] .ui-sealed__face--item::after {
+  animation: ui-sealed-flash 0.7s ease-out 0.45s backwards;
+}
+
+.ui-sealed[data-new][data-flipped] .ui-sealed__face--item {
+  animation: ui-sealed-glow 1.2s ease-out 0.45s backwards;
+}
+
+/* эпический светит дольше */
+.ui-sealed[data-new][data-flipped][data-rarity="epic"]
+  .ui-sealed__face--item::after {
+  animation-duration: 1.1s;
+}
+
+@keyframes ui-sealed-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes ui-sealed-glow {
+  from {
+    box-shadow: 0 0 70px 14px var(--item-color);
+  }
+}
+
+/* при «уменьшить движение» карта не поворачивается: стороны меняются
+   через fade, без вспышки, и не прыгает при наведении */
 @media (prefers-reduced-motion: reduce) {
   .ui-sealed__inner,
   .ui-sealed__face--front,
@@ -672,6 +760,32 @@
 
   .ui-sealed:hover .ui-sealed__inner {
     translate: none;
+  }
+
+  .ui-sealed[data-flipped] .ui-sealed__inner {
+    transform: none;
+  }
+
+  .ui-sealed__face {
+    transition: opacity 0.2s ease-out;
+  }
+
+  .ui-sealed__face--back {
+    transform: none;
+    opacity: 0;
+  }
+
+  .ui-sealed[data-flipped] .ui-sealed__face--back {
+    opacity: 1;
+  }
+
+  .ui-sealed[data-flipped] .ui-sealed__face--front {
+    opacity: 0;
+  }
+
+  .ui-sealed[data-new][data-flipped] .ui-sealed__face--item,
+  .ui-sealed[data-new][data-flipped] .ui-sealed__face--item::after {
+    animation: none;
   }
 }
 
