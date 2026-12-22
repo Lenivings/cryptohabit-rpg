@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { isAddressEqual, parseUnits, type Address } from "viem";
-import { useAccount, useReadContract } from "wagmi";
+import { isAddressEqual, type Address } from "viem";
+import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { hardhat, sepolia } from "wagmi/chains";
 import { contractAddresses, questManagerAbi } from "../config/contracts";
 import {
@@ -16,192 +16,6 @@ export type QuestWithVotingDeadline = QuestEntry & {
   votingDeadline: bigint;
 };
 
-// из тестовых адресов выбираются другой игрок и судьи
-const demoAddresses: readonly Address[] = [
-  "0x1111111111111111111111111111111111111111",
-  "0x2222222222222222222222222222222222222222",
-  "0x3333333333333333333333333333333333333333",
-  "0x4444444444444444444444444444444444444444",
-  "0x5555555555555555555555555555555555555555",
-];
-
-// время в тестовых квестах хранится в секундах, как и в контракте
-const now = BigInt(Math.floor(Date.now() / 1000));
-const day = 86_400n;
-const hour = 3_600n;
-
-// тестовый срок голосования отсчитывается от дедлайна подачи пруфа
-const votingPeriod = 2n * day;
-
-function getMockQuests(address: Address): QuestEntry[] {
-  // из тестовых адресов выбираются другой игрок и судьи
-  // подключенный кошелек исключается из судей собственных квестов
-  const [otherPlayer, firstJudge, secondJudge, thirdJudge] =
-    demoAddresses.filter((candidate) => !isAddressEqual(candidate, address));
-
-  const judges = [firstJudge, secondJudge, thirdJudge];
-
-  return [
-    // 1 - активный квест, срок подачи пруфа еще не прошел
-    {
-      id: 1n,
-      createdAt: now - day,
-      quest: {
-        player: address,
-        description: "Пройти 8 000 шагов за день",
-        stake: parseUnits("30", 18),
-        deadline: now + day,
-        judges,
-        proofURI: "",
-        votesFor: 0n,
-        votesAgainst: 0n,
-        status: questStatuses.Active,
-        category: questCategories.Sport,
-      },
-    },
-
-    // 2 - дедлайн подачи пруфа прошел, квест еще можно завершить
-    {
-      id: 2n,
-      createdAt: now - 3n * day,
-      quest: {
-        player: address,
-        description: "Закончить план тренировки",
-        stake: parseUnits("50", 18),
-        deadline: now - day,
-        judges,
-        proofURI: "",
-        votesFor: 0n,
-        votesAgainst: 0n,
-        status: questStatuses.Active,
-        category: questCategories.Sport,
-      },
-    },
-
-    // 3 - голосование открыто, подключенный кошелек назначен судьей
-    // один голос за уже есть, поэтому можно проверить решающий голос
-    {
-      id: 3n,
-      createdAt: now - 3n * day,
-      proofSubmittedAt: now - day - hour,
-      judgeVotes: {
-        [firstJudge]: "for",
-      },
-      quest: {
-        player: otherPlayer,
-        description: "Выполнить тренировку на 30 минут",
-        stake: parseUnits("120", 18),
-        deadline: now - day,
-        judges: [address, firstJudge, secondJudge],
-        proofURI: "https://example.com/proofs/workout",
-        votesFor: 1n,
-        votesAgainst: 0n,
-        status: questStatuses.ProofSubmitted,
-        category: questCategories.Sport,
-      },
-    },
-
-    // 4 - срок голосования прошел без большинства, квест еще не закрыт
-    {
-      id: 4n,
-      createdAt: now - 5n * day,
-      proofSubmittedAt: now - 3n * day - hour,
-      proofDescription:
-        "Выделила главные идеи и записала выводы по прочитанному.",
-      judgeVotes: {
-        [firstJudge]: "for",
-      },
-      quest: {
-        player: otherPlayer,
-        description: "Подготовить заметки по прочитанному",
-        stake: parseUnits("40", 18),
-        deadline: now - 3n * day,
-        judges: [address, firstJudge, secondJudge],
-        proofURI: "https://example.com/proofs/notes",
-        votesFor: 1n,
-        votesAgainst: 0n,
-        status: questStatuses.ProofSubmitted,
-        category: questCategories.Study,
-      },
-    },
-
-    // 5 - квест выполнен после двух голосов за из трех
-    {
-      id: 5n,
-      createdAt: now - 4n * day,
-      proofSubmittedAt: now - 2n * day - hour,
-      proofDescription: "Прочитала 20 страниц и записала главные мысли главы.",
-      judgeVotes: {
-        [firstJudge]: "for",
-        [secondJudge]: "for",
-      },
-      quest: {
-        player: address,
-        description: "Прочитать 20 страниц книги",
-        stake: parseUnits("60", 18),
-        deadline: now - 2n * day,
-        judges,
-        proofURI: "https://example.com/proofs/reading",
-        votesFor: 2n,
-        votesAgainst: 0n,
-        status: questStatuses.Completed,
-        category: questCategories.Study,
-      },
-    },
-
-    // 6 - пруф отправлен, квест провален по решению большинства
-    {
-      id: 6n,
-      createdAt: now - 4n * day,
-      proofSubmittedAt: now - 2n * day - hour,
-      proofDescription:
-        "Сделала зарядку утром и записала упражнения в дневник.",
-      judgeVotes: {
-        [firstJudge]: "against",
-        [secondJudge]: "against",
-      },
-      quest: {
-        player: address,
-        description: "Сделать зарядку утром",
-        stake: parseUnits("75", 18),
-        deadline: now - 2n * day,
-        judges,
-        proofURI: "https://example.com/proofs/morning-routine",
-        votesFor: 0n,
-        votesAgainst: 2n,
-        status: questStatuses.Failed,
-        category: questCategories.Routine,
-      },
-    },
-
-    // 7 - квест закрыт после истечения срока голосования без большинства
-    // один судья за, один против, третий не успел проголосовать
-    {
-      id: 7n,
-      createdAt: now - 5n * day,
-      proofSubmittedAt: now - 3n * day - hour,
-      proofDescription:
-        "Подготовила план учебного проекта и собрала материалы.",
-      judgeVotes: {
-        [firstJudge]: "for",
-        [secondJudge]: "against",
-      },
-      quest: {
-        player: address,
-        description: "Закончить учебный проект",
-        stake: parseUnits("35", 18),
-        deadline: now - 3n * day,
-        judges,
-        proofURI: "https://example.com/proofs/study-project",
-        votesFor: 1n,
-        votesAgainst: 1n,
-        status: questStatuses.Expired,
-        category: questCategories.Study,
-      },
-    },
-  ];
-}
-
 // чтение и обновление квестов используют один ключ кеша для сети и кошелька
 export function getQuestsQueryKey(
   chainId: number | undefined,
@@ -214,23 +28,104 @@ function useQuestQuery<T>(
   select: (quests: QuestWithVotingDeadline[], address?: Address) => T,
 ) {
   const { address, chainId } = useAccount();
+  const client = usePublicClient({ chainId });
+  const questManager =
+    chainId === hardhat.id || chainId === sepolia.id
+      ? contractAddresses[chainId].questManager
+      : undefined;
 
   return useQuery({
-    // доска, судейство и страница квеста читают один набор данных
+    // доска, судейство и страница квеста используют общий кеш сети и кошелька
     queryKey: getQuestsQueryKey(chainId, address),
-
-    // тестовые изменения сохраняются при переходе между экранами
+    enabled: Boolean(address),
     staleTime: Infinity,
 
-    // тестовые квесты загружаются после подключения кошелька
-    enabled: Boolean(address),
-    queryFn: () =>
-      address
-        ? getMockQuests(address).map((entry) => ({
-            ...entry,
-            votingDeadline: entry.quest.deadline + votingPeriod,
-          }))
-        : [],
+    queryFn: async (): Promise<QuestWithVotingDeadline[]> => {
+      if (!address || !client || !questManager) {
+        throw new Error("QuestManager недоступен в выбранной сети.");
+      }
+
+      // списки, квесты и голоса читаются из состояния одного блока
+      const blockNumber = await client.getBlockNumber();
+      const contract = {
+        address: questManager,
+        abi: questManagerAbi,
+        blockNumber,
+      };
+
+      const [playerQuestIds, judgeQuestIds, votingPeriod] = await Promise.all([
+        client.readContract({
+          ...contract,
+          functionName: "getQuestsByPlayer",
+          args: [address],
+        }),
+        client.readContract({
+          ...contract,
+          functionName: "getQuestsByJudge",
+          args: [address],
+        }),
+        client.readContract({
+          ...contract,
+          functionName: "VOTING_PERIOD",
+        }),
+      ]);
+
+      const questIds = [...new Set([...playerQuestIds, ...judgeQuestIds])];
+
+      return Promise.all(
+        questIds.map(async (id): Promise<QuestWithVotingDeadline> => {
+          const result = await client.readContract({
+            ...contract,
+            functionName: "getQuest",
+            args: [id],
+          });
+
+          // значения enum проверяются перед передачей квеста в интерфейс
+          const status = Object.values(questStatuses).find(
+            (value) => value === result.status,
+          );
+          const category = Object.values(questCategories).find(
+            (value) => value === result.category,
+          );
+
+          if (status === undefined || category === undefined) {
+            throw new Error(`Квест ${id} имеет неизвестный статус или сферу.`);
+          }
+
+          const judgeVotes: NonNullable<QuestEntry["judgeVotes"]> = {};
+
+          if (result.votesFor + result.votesAgainst > 0n) {
+            await Promise.all(
+              result.judges.map(async (judge) => {
+                // hasVoted отличает отсутствие голоса от голоса против
+                const hasVoted = await client.readContract({
+                  ...contract,
+                  functionName: "hasVoted",
+                  args: [id, judge],
+                });
+
+                if (!hasVoted) return;
+
+                const support = await client.readContract({
+                  ...contract,
+                  functionName: "votes",
+                  args: [id, judge],
+                });
+
+                judgeVotes[judge] = support ? "for" : "against";
+              }),
+            );
+          }
+
+          return {
+            id,
+            quest: { ...result, status, category },
+            votingDeadline: result.deadline + votingPeriod,
+            judgeVotes,
+          };
+        }),
+      );
+    },
 
     // каждый экран выбирает нужные квесты из общего набора
     select: (quests) => select(quests, address),
@@ -253,6 +148,75 @@ export function useQuests(role: QuestRole) {
 export function useQuest(id: bigint) {
   // отдельный квест выбирается по id из адресной строки
   return useQuestQuery((quests) => quests.find((entry) => entry.id === id));
+}
+
+export function useQuestTimeline(questId: bigint, proofURI?: string) {
+  const { chainId } = useAccount();
+  const client = usePublicClient({ chainId });
+  const questManager =
+    chainId === hardhat.id || chainId === sepolia.id
+      ? contractAddresses[chainId].questManager
+      : undefined;
+
+  return useQuery({
+    // даты загружаются отдельно для открытого квеста и выбранного деплоя
+    queryKey: [
+      "quest-timeline",
+      chainId,
+      questManager,
+      questId.toString(),
+      proofURI,
+    ],
+    enabled: Boolean(client && questManager && proofURI !== undefined),
+    staleTime: Infinity,
+
+    queryFn: async () => {
+      if (!client || !questManager) {
+        throw new Error("QuestManager недоступен в выбранной сети.");
+      }
+
+      // события ищутся только для открытого квеста
+      const eventOptions = {
+        address: questManager,
+        abi: questManagerAbi,
+        args: { questId },
+        fromBlock: 0n,
+        strict: true,
+      } as const;
+
+      const [createdLogs, proofLogs] = await Promise.all([
+        client.getContractEvents({
+          ...eventOptions,
+          eventName: "QuestCreated",
+        }),
+        proofURI
+          ? client.getContractEvents({
+              ...eventOptions,
+              eventName: "ProofSubmitted",
+            })
+          : [],
+      ]);
+
+      const createdBlock = createdLogs[0]?.blockNumber;
+      const proofBlock = proofLogs[0]?.blockNumber;
+
+      // события содержат номера блоков, время берется из самих блоков
+      const [createdAt, proofSubmittedAt] = await Promise.all([
+        typeof createdBlock === "bigint"
+          ? client
+              .getBlock({ blockNumber: createdBlock })
+              .then((block) => block.timestamp)
+          : undefined,
+        typeof proofBlock === "bigint"
+          ? client
+              .getBlock({ blockNumber: proofBlock })
+              .then((block) => block.timestamp)
+          : undefined,
+      ]);
+
+      return { createdAt, proofSubmittedAt };
+    },
+  });
 }
 
 export function useQuestRewardAmounts(stake?: bigint) {

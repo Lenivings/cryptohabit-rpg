@@ -10,7 +10,11 @@ import {
 } from "../components/ui";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
 import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
-import { useQuest, useQuestRewardAmounts } from "../hooks/useQuests";
+import {
+  useQuest,
+  useQuestRewardAmounts,
+  useQuestTimeline,
+} from "../hooks/useQuests";
 import { useSubmitProof } from "../hooks/useSubmitProof";
 import { useQuestRewardPreview } from "../hooks/useStats";
 import { questCategoryLabels, questStatuses } from "../types/quest";
@@ -99,6 +103,7 @@ export default function QuestDetails({
 }: QuestDetailsProps) {
   const { address } = useAccount();
   const { data: entry, isPending, isError } = useQuest(questId);
+  const { data: timeline } = useQuestTimeline(questId, entry?.quest.proofURI);
   const { successReturn, judgeReward } = useQuestRewardAmounts(
     entry?.quest.stake,
   );
@@ -191,8 +196,11 @@ export default function QuestDetails({
     );
   }
 
-  const { quest, votingDeadline, createdAt, proofSubmittedAt, judgeVotes } =
-    entry;
+  const { quest, votingDeadline, judgeVotes } = entry;
+  const createdAt = timeline?.createdAt;
+
+  // до подключения транзакций тестовый пруф может храниться только в кеше
+  const proofSubmittedAt = timeline?.proofSubmittedAt ?? entry.proofSubmittedAt;
 
   // сумма ставки форматируется один раз для плашки и карточки судей
   const stakeLabel = `${formatUnits(quest.stake, 18)} GOLD`;
