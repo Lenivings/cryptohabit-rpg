@@ -42,6 +42,18 @@ function formatHistoryChange(
   return `${sign}${amount} ${unit}`;
 }
 
+// звание определяется текущим уровнем из характеристик игрока
+function getProfileRank(level: bigint) {
+  if (level >= 10n) return "Мастер гильдии";
+  if (level >= 5n) return "Страж привычек";
+  if (level >= 2n) return "Искатель";
+
+  return "Новичок";
+}
+
+// больший приоритет получает более редкий предмет
+const avatarRarityPriority = { common: 1, rare: 2, epic: 3 };
+
 type ProfileProps = {
   onOpenInventory: () => void;
 };
@@ -89,6 +101,19 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
 
   // инвентарь дает текущие остатки, а события наград - порядок получения
   const { owned, counts, isLoaded: areItemsLoaded } = useOwnedItems();
+
+  // для аватара подходят только предметы, уже открытые в инвентаре
+  const avatarItem = owned
+    .filter((item) => !item.isNew)
+    .sort((first, second) => {
+      // сначала сравнивается редкость, при равенстве выбирается больший id
+      const rarityDifference =
+        avatarRarityPriority[second.rarity] -
+        avatarRarityPriority[first.rarity];
+
+      return rarityDifference || second.id - first.id;
+    })[0];
+
   const { data: itemAwards, isError: hasItemAwardsError } = useItemAwards();
 
   // события уже отсортированы от новых к старым, Set убирает повторные выдачи
@@ -96,7 +121,7 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
     ...new Set((itemAwards ?? []).map(({ args }) => Number(args.itemId))),
   ];
 
-  // по идентификатору награды находятся название, картинка и редкость предмета
+  // список последних наград включает и закрытые карточки
   const ownedItemsById = new Map(owned.map((item) => [item.id, item] as const));
 
   // в профиле показываются до четырех последних видов предметов из инвентаря
@@ -178,13 +203,22 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
         {canShowStats && (
           <>
             <header className="profile-progress__identity">
-              <div className="profile-progress__avatar">
-                <img
-                  src={`${import.meta.env.BASE_URL}metadata/images/5.png`}
-                  alt=""
-                  width={80}
-                  height={80}
-                />
+              <div
+                className="profile-progress__avatar"
+                data-rarity={avatarItem?.rarity}
+              >
+                {avatarItem ? (
+                  <img
+                    src={avatarItem.image}
+                    alt={avatarItem.name}
+                    width={80}
+                    height={80}
+                  />
+                ) : (
+                  <span className="profile-progress__avatar-placeholder">
+                    ?
+                  </span>
+                )}
               </div>
 
               <div className="profile-progress__name">
@@ -198,7 +232,9 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
                   </span>
                 )}
 
-                <span className="profile-progress__rank">Страж привычек</span>
+                <span className="profile-progress__rank">
+                  {getProfileRank(stats.level)}
+                </span>
               </div>
             </header>
 
@@ -365,11 +401,21 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
                 <li className="profile-recent__item" key={item.id}>
                   <div
                     className="profile-recent__card"
-                    data-rarity={item.rarity}
+                    data-rarity={item.isNew ? undefined : item.rarity}
+                    data-sealed={item.isNew ? "true" : undefined}
                   >
-                    <img src={item.image} alt="" />
+                    {item.isNew ? (
+                      <span
+                        className="profile-progress__avatar-placeholder"
+                        aria-hidden="true"
+                      >
+                        ?
+                      </span>
+                    ) : (
+                      <img src={item.image} alt="" />
+                    )}
                   </div>
-                  <span>{item.name}</span>
+                  <span>{item.isNew ? "Не открыт" : item.name}</span>
                 </li>
               ))}
             </ul>
