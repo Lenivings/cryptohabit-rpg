@@ -15,6 +15,8 @@ export { default as InspectPortal } from "./InspectPortal";
 export { default as InventoryRing } from "./InventoryRing";
 export type { InventorySlot } from "./InventoryRing";
 export { default as ItemView } from "./ItemView";
+export { default as LootReveal } from "./LootReveal";
+export type { LootStats } from "./LootReveal";
 export { itemFromMetadata, rarityLabels } from "./itemMetadata";
 export type {
   ItemData,
