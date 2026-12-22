@@ -3,6 +3,7 @@ import type { QuestWithVotingDeadline } from "../hooks/useQuests";
 import { useVote } from "../hooks/useVote";
 import { questCategoryLabels, questStatuses } from "../types/quest";
 import "../styles/vote-dialog.css";
+import { getProofImageURL, getWebProofURL } from "../utils/proof";
 
 // панель передает квест, текущее время и признак уже поданного голоса
 type VoteDialogProps = {
@@ -35,6 +36,8 @@ export default function VoteDialog({
 }: VoteDialogProps) {
   const { id, quest, votingDeadline } = entry;
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const [failedProofImage, setFailedProofImage] = useState<string | null>(null);
 
   // true означает голос за, false - против, null - выбор еще не сделан
   const [selectedVote, setSelectedVote] = useState<boolean | null>(null);
@@ -198,8 +201,12 @@ export default function VoteDialog({
     minute: "2-digit",
   });
 
-  // адрес доказательства становится ссылкой только для http и https
-  const hasWebProof = /^https?:\/\//i.test(quest.proofURI);
+  const proofURL = getWebProofURL(quest.proofURI);
+  const proofImageURL = getProofImageURL(quest.proofURI);
+
+  // после ошибки загрузки поле превью скрывается, а ссылка остается
+  const visibleProofImage =
+    proofImageURL !== failedProofImage ? proofImageURL : null;
 
   function chooseVote(support: boolean) {
     if (!canChooseVote) return;
@@ -263,22 +270,29 @@ export default function VoteDialog({
 
       {quest.proofURI && (
         <div className="vote-dialog__proof">
-          {hasWebProof ? (
+          {proofURL ? (
             <a
               className="vote-dialog__proof-url"
-              href={quest.proofURI}
+              href={proofURL.href}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
-              {quest.proofURI.replace(/^https?:\/\//i, "")}
+              Открыть пруф
             </a>
           ) : (
             <p className="vote-dialog__proof-url">{quest.proofURI}</p>
           )}
 
-          <div className="vote-dialog__proof-preview" aria-hidden="true">
-            Пруф
-          </div>
+          {visibleProofImage && (
+            <div className="vote-dialog__proof-preview">
+              <img
+                src={visibleProofImage}
+                alt="Изображение пруфа квеста"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedProofImage(visibleProofImage)}
+              />
+            </div>
+          )}
         </div>
       )}
 

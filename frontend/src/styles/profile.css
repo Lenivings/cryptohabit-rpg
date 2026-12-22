@@ -46,9 +46,29 @@
   place-items: center;
   width: 96px;
   height: 96px;
-  border: 2px solid var(--color-neon-cyan);
+  border: 2px solid var(--color-line);
   background: var(--color-bg);
-  box-shadow: 0 0 24px rgb(61 245 255 / 30%);
+}
+
+.profile-progress__avatar[data-rarity="common"] {
+  border-color: var(--rarity-common);
+  box-shadow: var(--rarity-common-glow);
+}
+
+.profile-progress__avatar[data-rarity="rare"] {
+  border-color: var(--rarity-rare);
+  box-shadow: var(--rarity-rare-glow);
+}
+
+.profile-progress__avatar[data-rarity="epic"] {
+  border-color: var(--rarity-epic);
+  box-shadow: var(--rarity-epic-glow);
+}
+
+.profile-progress__avatar-placeholder {
+  color: var(--color-neon-cyan);
+  font: 400 56px / 40px var(--pixel);
+  text-shadow: 4px 4px 0 var(--color-neon-magenta);
 }
 
 .profile-progress__avatar img {
@@ -364,6 +384,10 @@
   aspect-ratio: 1;
   border: 2px solid var(--rarity-common);
   background: var(--color-bg);
+}
+
+.profile-recent__card[data-sealed="true"] {
+  border-color: var(--color-line);
 }
 
 .profile-recent__card[data-rarity="rare"] {
