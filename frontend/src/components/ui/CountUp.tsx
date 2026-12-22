@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { prefersReducedMotion } from "./useReducedMotion";
 
 // CountUp - число, которое набегает от 0 до value (около 600 мс)
 // Используется в блоке итога квеста: +144 GOLD / +18 XP / +10 HP
@@ -27,14 +28,13 @@ export default function CountUp({
 
   useEffect(() => {
     // при reduced-motion анимации нет: первый же кадр ставит конечное число
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     const start = performance.now();
     let frame = 0;
 
     const tick = () => {
       // время считаем от того же performance.now(), что и start
       const elapsed = performance.now() - start;
-      const progress = reduce.matches
+      const progress = prefersReducedMotion()
         ? 1
         : Math.min(Math.max(elapsed / duration, 0), 1);
       // ease-out: в начале быстро, к концу медленнее

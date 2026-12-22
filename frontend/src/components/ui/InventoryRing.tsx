@@ -4,6 +4,7 @@ import Portal from "./Portal";
 import SealedFlip from "./SealedFlip";
 import type { ItemData } from "./itemMetadata";
 import "../../styles/ui.css";
+import { prefersReducedMotion } from "./useReducedMotion";
 
 // InventoryRing - двухэтажный 3D-цилиндр коллекции: два кольца по 10 карт
 // Видно верхнее кольцо целиком и краешек нижнего; кнопка ↓ опускает
@@ -114,7 +115,6 @@ export default function InventoryRing({
   }, [paused, inspected]);
 
   useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const zeros = () => Array.from({ length: ringCount }, () => 0);
     spin.current = zeros();
     nudge.current = zeros();
@@ -135,7 +135,7 @@ export default function InventoryRing({
         hovered.current ||
         pausedRef.current ||
         hasNewRef.current ||
-        reduceMotion.matches;
+        prefersReducedMotion();
       speed.current += ((stop ? 0 : 1) - speed.current) * Math.min(dt * 4, 1);
 
       // верхнее кольцо крутится влево, нижнее вправо
@@ -145,7 +145,7 @@ export default function InventoryRing({
           (index % 2 === 0 ? -1 : 1) * SPIN_DEG_PER_SEC * speed.current * dt,
       );
       // поворот стрелками догоняет цель (при reduced-motion сразу)
-      const ease = reduceMotion.matches ? 1 : Math.min(dt * 6, 1);
+      const ease = prefersReducedMotion() ? 1 : Math.min(dt * 6, 1);
       nudge.current = nudge.current.map(
         (value, index) => value + (nudgeTarget.current[index] - value) * ease,
       );

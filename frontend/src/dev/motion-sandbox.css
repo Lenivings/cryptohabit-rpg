@@ -1,0 +1,54 @@
+/* раскладка песочницы анимаций (только dev) */
+.sandbox {
+  display: grid;
+  gap: var(--space-24);
+  inline-size: min(1200px, calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: var(--space-40);
+}
+
+.sandbox__note {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 400 14px / 20px var(--mono);
+}
+
+.sandbox__section {
+  display: grid;
+  gap: var(--space-16);
+  padding: var(--space-24);
+  border: 2px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.sandbox__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sandbox__head h2 {
+  margin: 0;
+  font: 600 20px / 28px var(--heading);
+}
+
+.sandbox__body {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.sandbox__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-24);
+}
+
+.sandbox__glitch {
+  margin: 0;
+  font: 400 32px / 40px var(--pixel);
+}
+
+.sandbox__numbers {
+  font: 500 28px / 36px var(--mono);
+}
