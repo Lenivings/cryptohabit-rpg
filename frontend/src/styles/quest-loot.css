@@ -1,0 +1,25 @@
+/* «Новый предмет» в итоге квеста: иконка 68×68 в рамке цвета
+   редкости слева, справа баннер и кнопка «Открыть предмет» */
+.quest-loot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  margin-inline-start: auto;
+}
+
+.quest-loot__thumb {
+  box-sizing: border-box;
+  inline-size: 68px;
+  block-size: 68px;
+  padding: 8px;
+  border: 2px solid var(--item-color);
+  background: var(--color-bg);
+  box-shadow: 0 0 14px 0 color-mix(in srgb, var(--item-color) 45%, transparent);
+  image-rendering: pixelated;
+}
+
+.quest-loot__side {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+}
