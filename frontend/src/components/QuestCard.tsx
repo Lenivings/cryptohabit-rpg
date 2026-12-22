@@ -70,8 +70,8 @@ export default function QuestCard({ id, quest, now }: QuestCardProps) {
         <span className="judge-card__sphere">
           {questCategoryLabels[quest.category]}
         </span>
-          {/* подпись и цвет плашки StatusBadge выбирает по статусу сам */}
-          <StatusBadge status={quest.status} />
+        {/* подпись и цвет плашки StatusBadge выбирает по статусу сам */}
+        <StatusBadge status={quest.status} />
       </div>
 
       <h2 className="judge-card__title">
@@ -131,7 +131,9 @@ export default function QuestCard({ id, quest, now }: QuestCardProps) {
       )}
 
       {isFailed ? (
-        <p className="judge-card__note">Ставка ушла в казну гильдии</p>
+        <p className="judge-card__note quest-board__note--failed">
+          Ставка ушла в казну гильдии
+        </p>
       ) : (
         // кнопка-ссылка на страницу квеста: циан, if можно отправить пруф
         <Button
