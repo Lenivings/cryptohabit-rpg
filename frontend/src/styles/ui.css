@@ -1,0 +1,950 @@
+/* общие UI-компоненты: Button, StatusBadge, Chip, Field */
+
+/* Button */
+
+/* Face */
+.ui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-block-size: 48px;
+  padding: var(--space-12) var(--space-24);
+  border: 2px solid var(--color-neon-cyan);
+  border-radius: 0;
+  background: var(--color-neon-cyan);
+  box-shadow: var(--shadow-pixel);
+  color: var(--color-on-neon);
+  font: 600 16px / 20px var(--heading);
+  letter-spacing: 0;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-button[data-full-width] {
+  inline-size: 100%;
+}
+
+/* Default */
+
+/* Primary · Default */
+.ui-button[data-variant="primary"] {
+  font-weight: 500;
+}
+
+/* Gold · Default */
+.ui-button[data-variant="gold"] {
+  border-color: var(--color-gold);
+  background: var(--color-gold);
+}
+
+/* Secondary · Default */
+.ui-button[data-variant="secondary"] {
+  border-color: var(--color-line);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+}
+
+/* Danger · Default */
+.ui-button[data-variant="danger"] {
+  border-color: var(--color-danger);
+  background: var(--color-bg);
+  color: var(--color-danger);
+}
+
+/* Hover (только у активной кнопки) */
+
+/* Primary · Hover */
+.ui-button[data-variant="primary"]:hover:not(:disabled) {
+  box-shadow:
+    0 0 24px 4px color-mix(in srgb, var(--color-neon-cyan) 45%, transparent),
+    4px 4px 0 2px #000;
+  font-weight: 600;
+}
+
+/* Gold · Hover */
+.ui-button[data-variant="gold"]:hover:not(:disabled) {
+  border-color: var(--color-neon-cyan);
+}
+
+/* Secondary · Hover и Danger · Hover */
+.ui-button[data-variant="secondary"]:hover:not(:disabled),
+.ui-button[data-variant="danger"]:hover:not(:disabled) {
+  border-color: var(--color-neon-cyan);
+  box-shadow: 4px 4px 0 2px #000;
+}
+
+/* Pressed */
+
+/* кнопка сдвигается на 4px вправо-вниз, вместо тени - тень внутри;
+   рамка возвращается к цвету Default */
+.ui-button[data-variant]:active:not(:disabled) {
+  box-shadow: inset 3px 3px 0 rgb(0 0 0 / 50%);
+  font-weight: 600;
+  transform: translate(4px, 4px);
+}
+
+.ui-button[data-variant="primary"]:active:not(:disabled) {
+  border-color: var(--color-neon-cyan);
+}
+
+.ui-button[data-variant="gold"]:active:not(:disabled) {
+  border-color: var(--color-gold);
+}
+
+.ui-button[data-variant="secondary"]:active:not(:disabled) {
+  border-color: var(--color-line);
+}
+
+.ui-button[data-variant="danger"]:active:not(:disabled) {
+  border-color: var(--color-danger);
+}
+
+/* фокус с клавиатуры */
+
+.ui-button:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 4px;
+}
+
+/* Loading и заблокированная */
+
+/* Primary · Loading */
+.ui-button[data-variant="primary"]:disabled,
+.ui-button[data-variant="primary"][data-loading] {
+  border-color: transparent;
+  background: color-mix(
+    in srgb,
+    var(--color-neon-cyan) 35%,
+    var(--color-surface)
+  );
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.ui-button[data-loading] {
+  cursor: progress;
+}
+
+/* остальные варианты в заблокированном виде просто тусклые */
+.ui-button:not([data-variant="primary"]):disabled {
+  box-shadow: none;
+  opacity: 0.4;
+}
+
+.ui-button:disabled:not([data-loading]) {
+  cursor: not-allowed;
+}
+
+/* квадратик загрузки как в vote-modal · транзакция*/
+.ui-button__spinner {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 1px solid currentColor;
+  border-inline-end: 0;
+}
+
+/* если в системе выключена анимация, кнопка не сдвигается */
+@media (prefers-reduced-motion: reduce) {
+  .ui-button[data-variant]:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* StatusBadge */
+
+.ui-badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-4) var(--space-8);
+  border: 2px solid currentColor;
+  color: var(--color-ink-muted);
+  font: 700 12px / 14.5px var(--heading);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ui-badge[data-tone="active"] {
+  color: var(--color-neon-cyan);
+}
+
+.ui-badge[data-tone="voting"] {
+  color: var(--color-neon-magenta);
+}
+
+.ui-badge[data-tone="completed"] {
+  color: var(--color-acid);
+}
+
+.ui-badge[data-tone="failed"] {
+  color: var(--color-danger);
+}
+
+/* ничья: нейтральный лавандовый и пунктир, без hazard */
+.ui-badge[data-tone="draw"] {
+  border-style: dashed;
+  color: var(--color-status-draw);
+}
+
+/* Chip */
+
+.ui-chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+/* сам input невидим, но остаётся в форме и ловит фокус */
+.ui-chip__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.ui-chip__face {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding: var(--space-6) var(--space-12);
+  border: 2px solid var(--color-line);
+  color: var(--color-ink-muted);
+  font: 600 13px / 20px var(--heading);
+  letter-spacing: 0.02em;
+  transition:
+    border-color 120ms,
+    color 120ms;
+}
+
+.ui-chip:hover .ui-chip__face {
+  color: var(--color-ink);
+}
+
+.ui-chip__input:checked + .ui-chip__face {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-neon-cyan);
+}
+
+.ui-chip__input:focus-visible + .ui-chip__face {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 3px;
+}
+
+.ui-chip__input:disabled + .ui-chip__face {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Field */
+
+.ui-field {
+  display: grid;
+  gap: var(--space-8);
+  min-inline-size: 0;
+}
+
+.ui-field__label {
+  color: var(--color-ink-muted);
+  font: 600 12px / 16px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* рамка общая для поля и приписки справа (GOLD, галочка) */
+.ui-field__box {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 14px;
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+  transition:
+    border-color 120ms,
+    box-shadow 120ms;
+}
+
+.ui-field__box:focus-within {
+  border-color: var(--color-neon-cyan);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--color-neon-cyan) 15%, transparent);
+}
+
+.ui-field__box[data-error] {
+  border-color: var(--color-danger);
+}
+
+.ui-field__box[data-error]:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 15%, transparent);
+}
+
+/* сам input БЕЗ рамки: её рисует .ui-field__box */
+.ui-field .ui-field__control {
+  flex: 1;
+  align-self: stretch;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-ink);
+  font: 600 15px / 24px var(--sans);
+  color-scheme: dark;
+}
+
+.ui-field[data-mono] .ui-field__control {
+  font: 400 15px / 24px var(--mono);
+}
+
+.ui-field__control:disabled {
+  color: var(--color-ink-muted);
+  cursor: not-allowed;
+}
+
+.ui-field[data-multiline] .ui-field__box {
+  align-items: flex-start;
+  padding-block: 10px;
+}
+
+.ui-field[data-multiline] .ui-field__control {
+  min-block-size: 64px;
+  resize: vertical;
+}
+
+.ui-field__suffix {
+  flex-shrink: 0;
+  color: var(--color-ink-muted);
+  font: 400 14px / 15px var(--mono);
+}
+
+.ui-field__hint {
+  color: var(--color-ink-muted);
+  font: 600 12px / 18px var(--sans);
+}
+
+.ui-field__error {
+  margin: 0;
+  color: var(--color-danger);
+  font: 600 12px / 18px var(--sans);
+}
+
+/* текст только для экранного диктора */
+.ui-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* AngledBanner */
+
+.ui-banner {
+  --banner-bg: var(--color-neon-magenta);
+  --banner-shadow: var(--color-neon-cyan);
+  --banner-skew: 10px;
+  --banner-offset: 6px;
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-24);
+  color: var(--color-on-neon);
+  font: 600 22px / 28px var(--heading);
+  white-space: nowrap;
+}
+
+/* плашка (::after) и тень (::before) - одинаковые параллелограммы */
+.ui-banner::before,
+.ui-banner::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--banner-skew) * -1) 0 0;
+  clip-path: polygon(
+    var(--banner-skew) 0,
+    100% 0,
+    calc(100% - var(--banner-skew)) 100%,
+    0 100%
+  );
+  content: "";
+}
+
+.ui-banner::before {
+  background: var(--banner-shadow);
+  transform: translate(var(--banner-offset), var(--banner-offset));
+}
+
+.ui-banner::after {
+  background: var(--banner-bg);
+}
+
+/* цвета плашки и тени */
+.ui-banner[data-tone="gold"] {
+  --banner-bg: var(--color-gold);
+}
+
+.ui-banner[data-tone="danger"] {
+  --banner-bg: var(--color-danger);
+  --banner-shadow: #000;
+}
+
+/* ничья: лавандовая плашка, тень цвета линий, текст жирнее */
+.ui-banner[data-tone="draw"] {
+  --banner-bg: var(--color-status-draw);
+  --banner-shadow: var(--color-line);
+
+  font-weight: 700;
+}
+
+/* баннеры уровня в профиле */
+.ui-banner[data-size="md"] {
+  --banner-skew: 8px;
+  --banner-offset: 5px;
+
+  padding: 7px 20px;
+  font-size: 18px;
+  line-height: 23px;
+}
+
+/* «Новый предмет» рядом с предметом */
+.ui-banner[data-size="sm"] {
+  --banner-skew: 6px;
+  --banner-offset: 4px;
+
+  padding: 5px 16px;
+  font-size: 15px;
+  line-height: 19px;
+}
+
+/* HazardTape */
+
+/* плитка повторяется по горизонтали на всю ширину блока */
+.ui-hazard {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 14px;
+  background: url("/assets/bg/hazard-tile.png") repeat-x left center;
+}
+
+/* ничья: лавандовая плитка */
+.ui-hazard[data-tone="draw"] {
+  border-block: 2px solid var(--color-status-draw);
+  background: url("/assets/bg/stripe-tile-draw.png") repeat;
+}
+
+/* SealedFlip */
+
+/* сама кнопка: без своего фона */
+.ui-sealed {
+  display: inline-block;
+  inline-size: 176px;
+  block-size: 275px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  perspective: 900px;
+}
+
+/* обе стороны крутятся вместе; 3D сохраняется */
+.ui-sealed__inner {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.4, 0.1, 0.2, 1);
+}
+
+.ui-sealed[data-flipped] .ui-sealed__inner {
+  transform: rotateY(180deg);
+}
+
+/* стороны лежат друг на друге, задняя сторона каждой не видна */
+.ui-sealed__face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--color-line);
+  border-radius: 14px;
+  backface-visibility: hidden;
+}
+
+/* лицо: градиент, тонкая внутренняя рамка */
+.ui-sealed__face--front {
+  align-items: center;
+  padding: 9px;
+  background: linear-gradient(
+    346.42deg,
+    var(--color-surface-raised) 4.44%,
+    var(--color-bg) 95.56%
+  );
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+}
+
+/* оборот: уже повёрнут на 180°, поэтому после поворота карты смотрит на нас */
+.ui-sealed__face--back {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  background: var(--color-surface);
+  transform: rotateY(180deg);
+}
+
+/* окно с полосатой плиткой и тенью внутрь */
+.ui-sealed__window {
+  position: relative;
+  flex-shrink: 0;
+  inline-size: 152px;
+  block-size: 222px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: url("/assets/bg/stripe-tile.png") repeat;
+  box-shadow:
+    inset 0 0 0 1px var(--color-line),
+    inset 0 0 26px 8px #000;
+}
+
+/* пол-сетка: голубые линии, наклонённые в перспективу */
+.ui-sealed__floor {
+  position: absolute;
+  left: -112px;
+  top: 131px;
+  inline-size: 366px;
+  block-size: 120px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(61 245 255 / 45%) 0 1px,
+      transparent 1px 18px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgb(61 245 255 / 45%) 0 1px,
+      transparent 1px 14px
+    );
+  transform: perspective(90px) rotateX(50deg);
+  transform-origin: top center;
+}
+
+/* тёмный градиент сверху окна */
+.ui-sealed__shade {
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  inline-size: 166px;
+  block-size: 181px;
+  background: linear-gradient(180deg, rgb(7 6 15 / 69%), rgb(7 6 15 / 0%));
+}
+
+/* большой «?»: голубой с маджента-тенью */
+.ui-sealed__mark {
+  position: absolute;
+  inset-inline: 0;
+  top: 91px;
+  color: var(--color-neon-cyan);
+  font: 400 56px / 40px var(--pixel);
+  text-align: center;
+  text-shadow: 4px 4px 0 var(--color-neon-magenta);
+}
+
+.ui-sealed__label {
+  padding-top: 8px;
+  color: var(--color-ink-muted);
+  font: 400 12px / 16px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ui-sealed__mark-small {
+  color: var(--color-ink);
+  font: 400 24px / 40px var(--pixel);
+}
+
+.ui-sealed__hint {
+  inline-size: 160px;
+  color: var(--color-ink-muted);
+  font: 400 12px / 14px var(--sans);
+  text-align: center;
+}
+
+/* фокус с клавиатуры: голубая обводка вокруг карты */
+.ui-sealed:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+
+/* при «уменьшить движение» карта меняет сторону без поворота */
+@media (prefers-reduced-motion: reduce) {
+  .ui-sealed__inner {
+    transition: none;
+  }
+}
+
+/* ItemView */
+
+/* цвет редкости: красятся рамки, свечение, тег и полоски */
+.ui-item-view {
+  --item-color: var(--rarity-common);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-24);
+}
+
+.ui-item-view[data-rarity="rare"] {
+  --item-color: var(--rarity-rare);
+}
+
+.ui-item-view[data-rarity="epic"] {
+  --item-color: var(--rarity-epic);
+}
+
+/* стрелки ‹ › по бокам */
+.ui-item-view__nav {
+  padding: 0 3px 3px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.ui-item-view__nav-face {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 64px;
+  block-size: 59px;
+  border: 1.6px solid var(--color-line);
+  background: var(--color-surface-raised);
+  box-shadow: 3.2px 3.2px 0 #000;
+  color: var(--color-ink);
+  font: 400 25.6px / 16px var(--heading);
+  transition:
+    border-color 0.15s,
+    transform 0.1s;
+}
+
+/* «следующий» - та же стрелка, отражённая по горизонтали */
+.ui-item-view__nav[data-direction="next"] .ui-item-view__nav-face {
+  transform: scaleX(-1);
+}
+
+.ui-item-view__nav:hover:not(:disabled) .ui-item-view__nav-face {
+  border-color: var(--color-neon-cyan);
+}
+
+.ui-item-view__nav:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* карточка: рамка и свечение цвета редкости */
+.ui-item-view__card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-32);
+  inline-size: 880px;
+  min-block-size: 508px;
+  padding: var(--space-32);
+  border: 2px solid var(--item-color);
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: 0 0 48px color-mix(in srgb, var(--item-color) 35%, transparent);
+  animation: ui-item-view-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ui-item-view-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* портал слева */
+.ui-item-view__slot {
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  inline-size: 303px;
+  block-size: 440px;
+  border: 4px solid var(--item-color);
+  border-radius: 19px;
+  background: linear-gradient(
+    180deg,
+    var(--color-surface-raised),
+    var(--color-bg)
+  );
+  box-shadow: 0 0 41px color-mix(in srgb, var(--item-color) 50%, transparent);
+}
+
+/* окно с комнатой; картинку комнаты ставит ItemView.tsx через style */
+.ui-item-view__window {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  border-radius: 11px;
+  background-color: #0d0b1f;
+  background-position: center;
+  background-size: cover;
+}
+
+/* предмет по центру окна, слегка парит */
+.ui-item-view__art {
+  position: absolute;
+  left: calc(50% - 69px);
+  top: 135px;
+  inline-size: 138px;
+  block-size: 138px;
+  object-fit: contain;
+  /* пиксель-арт без размытия при увеличении */
+  image-rendering: pixelated;
+  filter: drop-shadow(
+    0 0 17px color-mix(in srgb, var(--item-color) 70%, transparent)
+  );
+  animation: ui-item-view-float 3s ease-in-out infinite;
+}
+
+@keyframes ui-item-view-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* стеклянные панели с названием (сверху) и характеристиками (снизу) */
+.ui-item-view__panel {
+  position: absolute;
+  left: calc(50% - 120px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 239px;
+  padding: 10.6px 13.3px;
+  border: 1.33px solid rgb(255 255 255 / 16%);
+  border-radius: 10.6px;
+  background: rgb(30 27 58 / 82%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 65%);
+  text-align: center;
+}
+
+.ui-item-view__panel--name {
+  top: 33px;
+  min-block-size: 90px;
+  color: var(--color-ink);
+  font: 700 25.3px / 33px var(--heading);
+}
+
+.ui-item-view__panel--info {
+  top: 312px;
+  min-block-size: 67px;
+  color: var(--item-color);
+  font: 400 14.6px / 20px var(--mono);
+  text-shadow: 0 12px 20px rgb(0 0 0 / 65%);
+}
+
+/* тег редкости, наполовину вылезает за верхний край портала */
+.ui-item-view__tag {
+  position: absolute;
+  left: calc(50% - 85px);
+  top: -21px;
+  box-sizing: border-box;
+  inline-size: 171px;
+  padding: 7px 14px;
+  border: 2.75px solid var(--item-color);
+  border-radius: 6.9px;
+  background: var(--color-bg);
+  box-shadow: 0 9.6px 24.8px rgb(0 0 0 / 65%);
+  color: var(--item-color);
+  font: 700 16.5px / 21px var(--heading);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* правая колонка */
+.ui-item-view__details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-inline-size: 0;
+}
+
+.ui-item-view__tags {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* плашка редкости: StatusBadge-стиль, но цвета редкости */
+.ui-item-view__rarity {
+  color: var(--item-color);
+}
+
+/* сфера предмета: «Режим», «Код»… */
+.ui-item-view__sphere {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  block-size: 24px;
+  padding: 0 7.5px;
+  border: 1.5px solid rgb(255 255 255 / 12%);
+  border-radius: 4.5px;
+  background: rgb(11 10 20 / 70%);
+  color: var(--color-ink-muted);
+  font: 600 15px / 21px var(--heading);
+}
+
+.ui-item-view__title {
+  margin: 0;
+  color: #fff;
+  font: 700 30px / 36px var(--heading);
+}
+
+.ui-item-view__description {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 700 15px / 20px var(--sans);
+}
+
+.ui-item-view__subtitle {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font: 600 11px / 36px var(--heading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* полоски характеристик: подпись 110px · полоска · +значение */
+.ui-item-view__stats {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-item-view__stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 35px;
+}
+
+.ui-item-view__stat-label {
+  flex-shrink: 0;
+  inline-size: 110px;
+  color: var(--color-ink-muted);
+  font: 400 14px / 15px var(--sans);
+}
+
+/* заливка - градиент до --fill, остальное тёмное */
+.ui-item-view__track {
+  flex: 1;
+  block-size: 6px;
+  background: linear-gradient(
+      90deg,
+      var(--item-color) var(--fill),
+      transparent var(--fill)
+    )
+    var(--color-bg);
+}
+
+.ui-item-view__stat-value {
+  min-inline-size: 24px;
+  color: var(--color-ink);
+  font: 400 14px / 15px var(--mono);
+  text-align: right;
+}
+
+/* блок «У тебя / Впервые получен / Токен» */
+.ui-item-view__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 14px;
+  border: 2px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.ui-item-view__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.ui-item-view__facts dt {
+  color: var(--color-ink-muted);
+  font: 700 14px / 14px var(--sans);
+  letter-spacing: 0.06em;
+}
+
+.ui-item-view__facts dd {
+  margin: 0;
+  color: var(--color-ink);
+  font: 400 14px / 15px var(--mono);
+}
+
+/* крестик в правом верхнем углу карточки */
+.ui-item-view__close {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  box-sizing: border-box;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 2px solid var(--color-line);
+  background: none;
+  color: var(--color-ink-muted);
+  font: 400 16px / 1 var(--mono);
+  cursor: pointer;
+}
+
+.ui-item-view__close:hover {
+  border-color: var(--color-neon-cyan);
+  color: var(--color-ink);
+}
+
+.ui-item-view__nav:focus-visible,
+.ui-item-view__close:focus-visible {
+  outline: 2px solid var(--color-neon-cyan);
+  outline-offset: 2px;
+}
+
+/* «уменьшить движение»: без появления и без парения */
+@media (prefers-reduced-motion: reduce) {
+  .ui-item-view__card,
+  .ui-item-view__art {
+    animation: none;
+  }
+}
