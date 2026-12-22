@@ -14,6 +14,7 @@ export type ItemData = {
   rarity: ItemRarity;
   sphere: string;
   stats: ItemStat[];
+  isNew?: boolean;
 };
 
 // JSON лежит в public/metadata
