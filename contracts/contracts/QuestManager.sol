@@ -312,6 +312,15 @@ contract QuestManager is IQuestManager, ReentrancyGuard {
         return judgeQuests[judge];
     }
 
+    function hasReachedDailyVoteLimit(
+        address judge
+    ) external view override returns (bool) {
+        uint256 currentDay =
+            (block.timestamp + TIMEZONE_OFFSET) / 1 days;
+
+        return dailyVoteCount[judge][currentDay] >= DAILY_VOTE_LIMIT;
+    }
+
     // -------------------------------------------------------------------------
     // Завершение квеста
     // -------------------------------------------------------------------------
