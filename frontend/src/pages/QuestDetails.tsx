@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { formatUnits, isAddressEqual } from "viem";
 import { useAccount, useBlock } from "wagmi";
+import QuestLoot from "../components/QuestLoot";
 import QuestProgressResult from "../components/QuestProgressResult";
 import {
   AngledBanner,
@@ -25,6 +26,8 @@ import "../styles/quest-details.css";
 type QuestDetailsProps = {
   questId: bigint;
   onBackToBoard: () => void;
+  // кнопка «В инвентарь» в конце анимации нового предмета
+  onOpenInventory?: () => void;
 };
 
 const webProofPrefix = /^https?:\/\//i;
@@ -70,6 +73,7 @@ function formatTimelineDate(timestamp: bigint) {
 export default function QuestDetails({
   questId,
   onBackToBoard,
+  onOpenInventory,
 }: QuestDetailsProps) {
   const { address, chainId } = useAccount();
 
@@ -153,6 +157,24 @@ export default function QuestDetails({
           <h1 id="quest-details-title">{progressResult.quest.description}</h1>
         </header>
         <QuestProgressResult result={progressResult} />
+        {/* выпавший предмет и кнопка «Открыть предмет» (LootReveal) */}
+        {progressResult.successful && (
+          <QuestLoot
+            questId={questId}
+            quest={progressResult.quest.description}
+            stats={{
+              xp: Number(
+                progressResult.stats.newXP - progressResult.stats.oldXP,
+              ),
+              hp: Number(
+                progressResult.stats.newHP - progressResult.stats.oldHP,
+              ),
+              levelFrom: Number(progressResult.stats.oldLevel),
+              levelTo: Number(progressResult.stats.newLevel),
+            }}
+            onOpenInventory={onOpenInventory}
+          />
+        )}
       </section>
     );
   }
@@ -531,6 +553,15 @@ export default function QuestDetails({
                   <dd data-tone={isFailed ? "danger" : "hp"}>-</dd>
                 </div>
               </dl>
+
+              {/* выпавший предмет и кнопка «Открыть предмет» (LootReveal) */}
+              {isCompleted && (
+                <QuestLoot
+                  questId={questId}
+                  quest={quest.description}
+                  onOpenInventory={onOpenInventory}
+                />
+              )}
 
               {isFailed && (
                 <a className="quest-details__new-quest" href="#quest/new">
