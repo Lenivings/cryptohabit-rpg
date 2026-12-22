@@ -6,6 +6,7 @@ import CountUp from "./CountUp";
 import Portal from "./Portal";
 import type { ItemData } from "./itemMetadata";
 import "../../styles/ui.css";
+import { prefersReducedMotion } from "./useReducedMotion";
 
 // LootReveal - анимация получения предмета поверх экрана
 // Открывается по кнопке «Открыть предмет» в итоге выполненного квеста.
@@ -43,10 +44,6 @@ type LootRevealProps = {
 // когда показать числа и когда анимация закончилась (мс)
 const STATS_AT = 2200;
 const DONE_AT = { common: 2500, rare: 2500, epic: 2900 } as const;
-
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 function signed(value: number) {
   return value < 0 ? "-" : "+";

@@ -8,6 +8,7 @@ import {
 import Portal from "./Portal";
 import type { ItemData } from "./itemMetadata";
 import "../../styles/ui.css";
+import { prefersReducedMotion } from "./useReducedMotion";
 
 // InspectPortal - крупный просмотр предмета из карусели (04 Screens)
 // Поверх страницы затемнение с размытием, по центру портал 430×625,
@@ -28,8 +29,7 @@ type InspectPortalProps = {
 // наклон за курсором, градусов в каждую сторону
 const TILT = 8;
 
-const reduceMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduceMotion = prefersReducedMotion;
 
 export default function InspectPortal({
   item,
