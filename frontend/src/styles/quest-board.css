@@ -51,7 +51,8 @@
   line-height: 14.5px;
 }
 
-.quest-board__card .judge-card__note {
+/* красный цвет выделяет потерю ставки при провале */
+.quest-board__card .quest-board__note--failed {
   color: var(--color-danger);
 }
 
