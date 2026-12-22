@@ -32,6 +32,8 @@ export function useVote() {
   // отдельная фаза нужна, чтобы окно различало ожидание кошелька и ожидание блока
   const [phase, setPhase] = useState<"wallet" | "block" | null>(null);
 
+  const [transactionHash, setTransactionHash] = useState<Hash>();
+
   const deployment =
     chainId === hardhat.id || chainId === sepolia.id
       ? contractAddresses[chainId]
@@ -50,6 +52,9 @@ export function useVote() {
       }
 
       try {
+        // новая попытка начинается без хеша предыдущего голоса
+        setTransactionHash(undefined);
+
         // контракт проверяет, назначен ли аккаунт судьей и доступно ли ему голосование
         setPhase("wallet");
         const hash = await writeContractAsync({
@@ -60,6 +65,9 @@ export function useVote() {
           functionName: "vote",
           args: [questId, support],
         });
+
+        // хеш доступен сразу после отправки, пока сеть подтверждает голос
+        setTransactionHash(hash);
 
         // после подписи ожидается квитанция, которая подтверждает запись голоса в блоке
         setPhase("block");
@@ -94,6 +102,9 @@ export function useVote() {
         if (receipt.status !== "success") {
           throw new Error("Контракт не принял голос.");
         }
+
+        // для подтвержденного голоса используется хеш из квитанции
+        setTransactionHash(receipt.transactionHash);
 
         // после блока перечитываются голоса и статус квеста, выставленный контрактом
         const refreshQueries = [
@@ -154,5 +165,10 @@ export function useVote() {
     },
   });
 
-  return { ...mutation, phase };
+  const transactionUrl =
+    chainId === sepolia.id && transactionHash
+      ? `${sepolia.blockExplorers.default.url}/tx/${transactionHash}`
+      : undefined;
+
+  return { ...mutation, phase, transactionHash, transactionUrl };
 }

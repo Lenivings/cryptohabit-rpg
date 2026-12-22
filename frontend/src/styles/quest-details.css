@@ -621,12 +621,26 @@
   font: 400 18px / 24px var(--mono);
 }
 
+/* изменение уровня занимает отдельную строку под итогом квеста */
 .quest-details__result-level {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  margin: var(--space-16) 0 0;
   padding: var(--space-8) var(--space-12);
-  border: 2px solid var(--result-accent);
-  color: var(--color-ink);
+  border: 2px solid currentColor;
+  color: var(--color-gold);
   font: 600 14px / 20px var(--heading);
+}
+
+.quest-details__result-level[data-direction="down"] {
+  color: var(--color-danger);
+}
+
+.quest-details__result-level-xp {
+  color: var(--color-ink-muted);
+  font: 400 12px / 16px var(--sans);
 }
 
 /* отсчет выделяется цветом дедлайна и сохраняет ширину цифр при обновлении */
@@ -953,7 +967,7 @@
   margin: var(--space-4) 0 0;
 }
 
-.quest-details__outcome-summary [data-tone="gold"] {
+.quest-details__outcome-summary dd[data-tone="gold"] {
   color: var(--color-gold);
 }
 
@@ -975,8 +989,7 @@
 }
 
 /* на широкой панели кнопка стоит справа, при нехватке места переносится под суммы */
-.quest-details__outcome-summary[data-outcome="failure"]
-  .quest-details__outcome-row {
+.quest-details__outcome-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -984,7 +997,7 @@
   gap: var(--space-16);
 }
 
-.quest-details__outcome-summary [data-tone="danger"] {
+.quest-details__outcome-summary dd[data-tone="danger"] {
   color: var(--color-danger);
   letter-spacing: 0.06em;
 }
@@ -1090,4 +1103,41 @@
   color: var(--color-danger);
   font: 700 11px / 15px var(--mono);
   letter-spacing: 0.06em;
+}
+
+/* выданный предмет и кнопка просмотра стоят рядом с итогом квеста */
+.quest-details__loot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.quest-details__loot-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 2px solid var(--rarity-common);
+  background: var(--color-bg);
+}
+
+.quest-details__loot-icon[data-rarity="rare"] {
+  border-color: var(--rarity-rare);
+}
+
+.quest-details__loot-icon[data-rarity="epic"] {
+  border-color: var(--rarity-epic);
+}
+
+.quest-details__loot-icon img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.quest-details__loot-actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
 }

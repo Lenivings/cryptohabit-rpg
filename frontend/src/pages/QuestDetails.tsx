@@ -3,12 +3,7 @@ import { formatUnits, isAddressEqual } from "viem";
 import { useAccount, useBlock } from "wagmi";
 import QuestLoot from "../components/QuestLoot";
 import QuestProgressResult from "../components/QuestProgressResult";
-import {
-  AngledBanner,
-  CountUp,
-  HazardTape,
-  StatusBadge,
-} from "../components/ui";
+import { AngledBanner, HazardTape, StatusBadge } from "../components/ui";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
 import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import {
@@ -147,37 +142,6 @@ export default function QuestDetails({
       <span aria-hidden="true">←</span> Доска квестов
     </a>
   );
-
-  // закрытый квест показывается по данным транзакции
-  if (progressResult) {
-    return (
-      <section className="quest-details" aria-labelledby="quest-details-title">
-        {backLink}
-        <header className="quest-details__header">
-          <h1 id="quest-details-title">{progressResult.quest.description}</h1>
-        </header>
-        <QuestProgressResult result={progressResult} />
-        {/* выпавший предмет и кнопка «Открыть предмет» (LootReveal) */}
-        {progressResult.successful && (
-          <QuestLoot
-            questId={questId}
-            quest={progressResult.quest.description}
-            stats={{
-              xp: Number(
-                progressResult.stats.newXP - progressResult.stats.oldXP,
-              ),
-              hp: Number(
-                progressResult.stats.newHP - progressResult.stats.oldHP,
-              ),
-              levelFrom: Number(progressResult.stats.oldLevel),
-              levelTo: Number(progressResult.stats.newLevel),
-            }}
-            onOpenInventory={onOpenInventory}
-          />
-        )}
-      </section>
-    );
-  }
 
   if (!entry) {
     return (
@@ -503,73 +467,36 @@ export default function QuestDetails({
         )}
 
         {(isCompleted || isFailed) && (
-          <section
-            className="quest-details__outcome-summary"
-            data-outcome={isFailed ? "failure" : "success"}
-            aria-label={
-              isFailed ? "Итог проваленного квеста" : "Итог выполненного квеста"
-            }
-          >
-            {/* заголовок итога - скошенный баннер: маджента или красный */}
-            <h2>
-              <AngledBanner tone={isFailed ? "danger" : "magenta"}>
-                {isFailed ? "Квест провален" : "Квест выполнен!"}
-              </AngledBanner>
-            </h2>
-
-            <div className="quest-details__outcome-row">
-              <dl>
-                <div>
-                  <dt>{isFailed ? "В казну гильдии" : "Вернулось"}</dt>
-                  {/* при провале списывается ставка из записи квеста, а при успехе возвращается ставка с бонусом */}
-                  <dd data-tone={isFailed ? "danger" : "gold"}>
-                    {/* сумма набегает от 0 (CountUp); при провале - красный минус */}
-                    {isFailed ? (
-                      <CountUp
-                        value={Number(formatUnits(quest.stake, 18))}
-                        prefix="−"
-                        suffix=" GOLD"
-                      />
-                    ) : successReturn === undefined ? (
-                      "-"
-                    ) : (
-                      <CountUp
-                        value={Number(formatUnits(successReturn, 18))}
-                        prefix="+"
-                        suffix=" GOLD"
-                      />
-                    )}
-                  </dd>
-                </div>
-
-                {/* когда доступно событие StatsChanged, изменения опыта и здоровья показаны в отдельном блоке результата */}
-                <div>
-                  <dt>Опыт</dt>
-                  <dd data-tone={isFailed ? "danger" : "xp"}>-</dd>
-                </div>
-
-                <div>
-                  <dt>Здоровье</dt>
-                  <dd data-tone={isFailed ? "danger" : "hp"}>-</dd>
-                </div>
-              </dl>
-
-              {/* выпавший предмет и кнопка «Открыть предмет» (LootReveal) */}
-              {isCompleted && (
+          <QuestProgressResult
+            result={progressResult}
+            isFailed={isFailed}
+            goldAmount={isFailed ? quest.stake : successReturn}
+            loot={
+              isCompleted && isAuthor ? (
                 <QuestLoot
                   questId={questId}
                   quest={quest.description}
+                  stats={
+                    progressResult
+                      ? {
+                          xp: Number(
+                            progressResult.stats.newXP -
+                              progressResult.stats.oldXP,
+                          ),
+                          hp: Number(
+                            progressResult.stats.newHP -
+                              progressResult.stats.oldHP,
+                          ),
+                          levelFrom: Number(progressResult.stats.oldLevel),
+                          levelTo: Number(progressResult.stats.newLevel),
+                        }
+                      : undefined
+                  }
                   onOpenInventory={onOpenInventory}
                 />
-              )}
-
-              {isFailed && (
-                <a className="quest-details__new-quest" href="#quest/new">
-                  Новый квест
-                </a>
-              )}
-            </div>
-          </section>
+              ) : undefined
+            }
+          />
         )}
 
         <div

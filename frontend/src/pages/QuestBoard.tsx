@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAccount, useBlock } from "wagmi";
 import QuestCard from "../components/QuestCard";
 import { Button, Chip, GlitchTitle } from "../components/ui";
 import { useQuests } from "../hooks/useQuests";
@@ -28,33 +29,35 @@ const questFilters: readonly QuestFilter[] = [
   },
 ];
 
-// время в карточках сравнивается с дедлайном в секундах
-function getCurrentTime() {
-  return BigInt(Math.floor(Date.now() / 1000));
-}
-
 export default function QuestBoard() {
   // на доске выводятся квесты подключенного игрока
   const { data: quests = [], isPending, isError } = useQuests("player");
 
   // при открытии доски выбран фильтр «Все»
   const [selectedFilter, setSelectedFilter] = useState(allQuestsFilter);
-  const [now, setNow] = useState(getCurrentTime);
 
-  // по истечении дедлайна карточка предлагает открыть квест
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(getCurrentTime()), 1000);
+  // срок подачи пруфа сравнивается со временем последнего блока
+  const { chainId } = useAccount();
+  const { data: latestBlock } = useBlock({
+    chainId,
+    watch: chainId !== undefined,
+    query: { enabled: chainId !== undefined },
+  });
+  const now = latestBlock?.timestamp;
 
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // фильтр меняет только список на экране
-  const visibleQuests =
+  // сначала отбираются квесты выбранной вкладки
+  const filteredQuests =
     selectedFilter.statuses.length === 0
       ? quests
       : quests.filter(({ quest }) =>
           selectedFilter.statuses.includes(quest.status),
         );
+
+  // у новых квестов id больше, сортируется копия списка
+  const visibleQuests = [...filteredQuests].sort((first, second) => {
+    if (first.id === second.id) return 0;
+    return first.id > second.id ? -1 : 1;
+  });
 
   // пустые состояния определяются после успешной загрузки
   const isLoaded = !isPending && !isError;

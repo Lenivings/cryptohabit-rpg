@@ -47,6 +47,15 @@ export default function Inventory() {
     item: openedItems.find((item) => item.id === id),
   }));
 
+  // вкладка «все» показывает кольцо полной коллекции
+  // фильтр по редкости оставляет в кольце только полученные предметы этой редкости
+  const ringSlots =
+    activeFilter === "all"
+      ? slots
+      : slots.filter(({ item }) => item?.rarity === activeFilter);
+
+  const hasSingleRingItem = ringSlots.length === 1;
+
   return (
     <section className="inventory">
       <GlitchTitle className="inventory__title">Инвентарь</GlitchTitle>
@@ -85,16 +94,23 @@ export default function Inventory() {
         })}
       </div>
 
-      {/* двойное кольцо: закрытые карты переворачиваются по клику,
-          открытые предметы открывают крупный портал поверх (Inspect) */}
+      {/* на вкладке "все" два кольца показывают всю коллекцию
+    фильтр по редкости оставляет только полученные предметы выбранной редкости */}
       <div className="inventory__ring">
-        <InventoryRing
-          slots={slots}
-          // пока открыт ItemView коллекции, кольца не крутятся
-          paused={viewed !== null}
-          // новая карта перевернулась в кольце - предмет увиден
-          onRevealed={markSeen}
-        />
+        {ringSlots.length > 0 ? (
+          <InventoryRing
+            key={activeFilter}
+            slots={ringSlots}
+            perRing={Math.min(ringSlots.length, 10)}
+            paused={viewed !== null || hasSingleRingItem}
+            className={hasSingleRingItem ? "inventory__ring-single" : undefined}
+            onRevealed={markSeen}
+          />
+        ) : (
+          <p className="inventory__ring-empty" role="status">
+            У тебя пока нет предметов этой редкости.
+          </p>
+        )}
       </div>
 
       <section
