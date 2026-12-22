@@ -79,8 +79,8 @@ describe("GoldToken", function () {
     await goldToken.connect(player).burn(ethers.parseEther("30"));
 
     //проверяем баланс игрока
-    expect(await goldToken.totalSupply()).to.equal(
-      ethers.parseEther("1000070"),
+    expect(await goldToken.balanceOf(player.address)).to.equal(
+      ethers.parseEther("70"),
     );
 
     //проверяем общее количество токенов

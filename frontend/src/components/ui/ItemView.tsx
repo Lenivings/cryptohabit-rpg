@@ -11,6 +11,7 @@ import {
 import { rarityLabels, type ItemData } from "./itemMetadata";
 import Portal from "./Portal";
 import "../../styles/ui.css";
+import { prefersReducedMotion } from "./useReducedMotion";
 
 // ItemView - крупный просмотр предмета поверх страницы (модальное окно).
 // Слева портал (комната по редкости + картинка предмета), справа
@@ -47,8 +48,7 @@ const STAT_MAX = 44;
 // наклон портала за курсором, градусов в каждую сторону
 const TILT = 8;
 
-const reduceMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduceMotion = prefersReducedMotion;
 
 // transform, который ставит карточку окна поверх карты origin (её размер
 // и место) - с него начинается рост окна и им заканчивается закрытие
