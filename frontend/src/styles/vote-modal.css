@@ -1,0 +1,225 @@
+/* Анимации состояний окна голосования пишет
+   текущее состояние в атрибут data-state, а этот файл только оживляет
+   каждое состояние. Разметку и логику окна он не меняет.
+   Подключается в VoteDialog.tsx сразу после vote-dialog.css.
+   Токены длительности и кривых - из motion.css; запасные значения
+   после запятой нужны, если файл окажется на странице без ui.css. */
+
+/* рамка и свечение меняют цвет плавно при любой смене состояния */
+.vote-dialog {
+  --vote-glow: var(--color-neon-magenta);
+
+  transition:
+    border-color var(--dur-base, 240ms) var(--ease-out, ease-out),
+    box-shadow var(--dur-base, 240ms) var(--ease-out, ease-out);
+}
+
+/* кнопки «За» и «Против» гаснут плавно, а не скачком */
+.vote-dialog__choice {
+  transition: opacity var(--dur-base, 240ms) var(--ease-out, ease-out);
+}
+
+/* 1. wallet - ждём кошелёк */
+
+/* розовая рамка мягко дышит свечением, пока игрок подтверждает голос */
+.vote-dialog[data-state="wallet"] {
+  animation: vote-frame-pulse 1.6s ease-in-out infinite;
+}
+
+/* значок ожидания на выбранной кнопке мигает */
+.vote-dialog[data-state="wallet"]
+  .vote-dialog__choice[data-selected="true"]
+  .vote-dialog__choice-icon {
+  animation: vote-wait-blink 1s steps(2, jump-none) infinite;
+}
+
+/* 2. pending - транзакция в сети */
+
+/* голубое свечение стоит ровно, движется только полоса */
+.vote-dialog[data-state="pending"] {
+  --vote-glow: var(--color-neon-cyan);
+
+  box-shadow: 0 0 18px -4px var(--vote-glow);
+}
+
+/* полосы бегут вправо: фон сдвигается на ширину плитки (12px) */
+.vote-dialog[data-state="pending"] .vote-dialog__progress-fill {
+  animation: vote-progress-run 0.6s linear infinite;
+}
+
+/* значок у заголовка «Голос отправляется…» мигает, как у кошелька */
+.vote-dialog[data-state="pending"] .vote-dialog__pending-icon {
+  animation: vote-wait-blink 1s steps(2, jump-none) infinite;
+}
+
+/* 3. accepted - голос принят */
+
+.vote-dialog[data-state="accepted"] {
+  --vote-glow: var(--color-acid);
+
+  box-shadow: 0 0 18px -4px var(--vote-glow);
+}
+
+/* баннер «Голос принят!» стоит на своём месте и только проявляется
+   (без въезда - как у AngledBanner в коммите 26) */
+.vote-dialog[data-state="accepted"] .vote-dialog__accepted-banner {
+  animation: vote-fade-in var(--dur-slow, 480ms) var(--ease-out, ease-out) both;
+}
+
+/* плашка с итогом и кнопка «Готово» проявляются следом за баннером */
+.vote-dialog[data-state="accepted"] .vote-dialog__status,
+.vote-dialog[data-state="accepted"] .vote-dialog__done {
+  animation: vote-fade-in var(--dur-slow, 480ms) var(--ease-out, ease-out) 160ms
+    both;
+}
+
+/* квадраты голосов заполняются по очереди, слева направо, через 120 мс;
+   пустые квадраты (data-tone="empty") остаются как есть */
+.vote-dialog[data-state="accepted"]
+  .vote-dialog__vote-dot:not([data-tone="empty"]) {
+  animation: vote-dot-fill var(--dur-base, 240ms) var(--ease-back, ease-out)
+    both;
+}
+
+.vote-dialog[data-state="accepted"] .vote-dialog__vote-dot:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.vote-dialog[data-state="accepted"] .vote-dialog__vote-dot:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+.vote-dialog[data-state="accepted"] .vote-dialog__vote-dot:nth-child(4) {
+  animation-delay: 360ms;
+}
+
+.vote-dialog[data-state="accepted"] .vote-dialog__vote-dot:nth-child(5) {
+  animation-delay: 480ms;
+}
+
+.vote-dialog[data-state="accepted"] .vote-dialog__vote-dot:nth-child(6) {
+  animation-delay: 600ms;
+}
+
+.vote-dialog[data-state="accepted"] .vote-dialog__vote-dot:nth-child(7) {
+  animation-delay: 720ms;
+}
+
+/* 4. rejected / cancelled - голос не отправлен или отменён в кошельке */
+
+/* отмена в кошельке выглядит так же, как ошибка: красная рамка */
+.vote-dialog[data-state="cancelled"],
+.vote-dialog[data-state="cancelled"] .vote-dialog__status {
+  border-color: var(--color-danger);
+}
+
+.vote-dialog[data-state="cancelled"] .vote-dialog__status-title {
+  color: var(--color-danger);
+}
+
+/* окно один раз коротко вздрагивает (300 мс) */
+.vote-dialog[data-state="rejected"],
+.vote-dialog[data-state="cancelled"] {
+  --vote-glow: var(--color-danger);
+
+  box-shadow: 0 0 18px -4px var(--vote-glow);
+  animation: vote-shake 300ms var(--ease-out, ease-out) 1;
+}
+
+/* текст ошибки проявляется после вздрагивания */
+.vote-dialog[data-state="rejected"] .vote-dialog__status,
+.vote-dialog[data-state="cancelled"] .vote-dialog__status {
+  animation: vote-fade-in var(--dur-base, 240ms) var(--ease-out, ease-out) 200ms
+    both;
+}
+
+@keyframes vote-frame-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 8px -4px var(--vote-glow);
+  }
+
+  50% {
+    box-shadow: 0 0 22px -2px var(--vote-glow);
+  }
+}
+
+@keyframes vote-wait-blink {
+  0% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes vote-progress-run {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 12px 0;
+  }
+}
+
+@keyframes vote-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* квадрат вырастает из пустой рамки в заполненный */
+@keyframes vote-dot-fill {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes vote-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20% {
+    transform: translateX(-6px);
+  }
+
+  40% {
+    transform: translateX(6px);
+  }
+
+  60% {
+    transform: translateX(-4px);
+  }
+
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+/* «уменьшить движение»: остаётся только смена цвета рамки */
+@media (prefers-reduced-motion: reduce) {
+  .vote-dialog,
+  .vote-dialog *,
+  .vote-dialog *::before,
+  .vote-dialog *::after {
+    animation: none !important;
+  }
+
+  .vote-dialog__choice {
+    transition: none;
+  }
+}

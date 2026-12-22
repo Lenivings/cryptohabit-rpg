@@ -3,6 +3,7 @@ import type { QuestWithVotingDeadline } from "../hooks/useQuests";
 import { useVote } from "../hooks/useVote";
 import { questCategoryLabels, questStatuses } from "../types/quest";
 import "../styles/vote-dialog.css";
+import "../styles/vote-modal.css";
 import { getProofImageURL, getWebProofURL } from "../utils/proof";
 
 // панель передает квест, текущее время и признак уже поданного голоса
