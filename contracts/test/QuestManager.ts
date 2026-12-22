@@ -1108,6 +1108,72 @@ describe("QuestManager", function () {
             ).not.to.be.revert;
         });
 
+        it("Should correctly report whether judge reached daily vote limit", async function () {
+            const {
+                player,
+                judges,
+                gold,
+                questManager,
+                deadline,
+            } = await deployFixture();
+
+            const questStake = stake("100");
+            const questCount = 3;
+
+            await approveStake(
+                gold,
+                player,
+                questManager,
+                questStake * BigInt(questCount)
+            );
+
+            await fundTreasury(
+                gold,
+                questManager,
+                stake("1000")
+            );
+
+            for (let i = 0; i < questCount; i++) {
+                await questManager.createQuest(
+                    `Quest ${i + 1}`,
+                    questStake,
+                    deadline,
+                    judges.slice(0, 3).map((j: any) => j.address),
+                    1
+                );
+
+                await questManager.connect(player).submitProof(
+                    i + 1,
+                    `ipfs://proof-${i + 1}`
+                );
+            }
+
+            // До голосования лимит не исчерпан.
+            expect(
+                await questManager.hasReachedDailyVoteLimit(judges[0].address)
+            ).to.equal(false);
+
+            // После двух голосов лимит ещё не исчерпан.
+            await questManager.connect(judges[0]).vote(1, true);
+            await questManager.connect(judges[0]).vote(2, true);
+
+            expect(
+                await questManager.hasReachedDailyVoteLimit(judges[0].address)
+            ).to.equal(false);
+
+            // После третьего голоса лимит исчерпан.
+            await questManager.connect(judges[0]).vote(3, true);
+
+            expect(
+                await questManager.hasReachedDailyVoteLimit(judges[0].address)
+            ).to.equal(true);
+
+            // У другого судьи лимит не исчерпан.
+            expect(
+                await questManager.hasReachedDailyVoteLimit(judges[1].address)
+            ).to.equal(false);
+        });
+
         it("Should reject vote on resolved quest", async function () {
             const { judges, player, questManager } =
                 await createTestQuest();
