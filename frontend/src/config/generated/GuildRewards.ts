@@ -750,6 +750,19 @@ export const guildRewardsAbi = [
     "inputs": [
       {
         "internalType": "address",
+        "name": "judge",
+        "type": "address"
+      }
+    ],
+    "name": "penalizeJudge",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
         "name": "player",
         "type": "address"
       }

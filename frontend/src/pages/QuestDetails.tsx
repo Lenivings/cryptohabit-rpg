@@ -11,7 +11,9 @@ import {
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
 import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import {
+  formatQuestCountdown,
   useQuest,
+  useQuestCountdown,
   useQuestRewardAmounts,
   useQuestTimeline,
 } from "../hooks/useQuests";
@@ -50,34 +52,6 @@ const judgeVoteLabels = {
   missed: "Не голосовал",
 } as const;
 
-// остаток до дедлайна переводится из секунд в часы, минуты и секунды
-function formatDeadlineCountdown(secondsLeft: bigint) {
-  // часы считаются целиком, поэтому после суток отсчет может показать 24:00:00
-  const hours = secondsLeft / 3_600n;
-  const minutes = (secondsLeft % 3_600n) / 60n;
-  const seconds = secondsLeft % 60n;
-
-  // каждая часть дополняется нулем, если в ней одна цифра
-  return [hours, minutes, seconds]
-    .map((part) => part.toString().padStart(2, "0"))
-    .join(":");
-}
-
-// остаток до конца голосования отображается в днях, часах, минутах и секундах
-function formatVotingCountdown(secondsLeft: bigint) {
-  const days = secondsLeft / 86_400n;
-  const hours = (secondsLeft % 86_400n) / 3_600n;
-  const minutes = (secondsLeft % 3_600n) / 60n;
-  const seconds = secondsLeft % 60n;
-
-  // время выводится в формате ЧЧ:ММ:СС с ведущими нулями
-  const clock = [hours, minutes, seconds]
-    .map((part) => part.toString().padStart(2, "0"))
-    .join(":");
-
-  return days > 0n ? `${days} Д ${clock}` : clock;
-}
-
 function formatTimelineDate(timestamp: bigint) {
   // на шкале показываются день, месяц, часы и минуты
   const date = new Date(Number(timestamp) * 1000);
@@ -107,6 +81,7 @@ export default function QuestDetails({
   });
 
   const now = latestBlock?.timestamp;
+  const elapsedSeconds = useQuestCountdown(now, chainId);
   const { data: entry, isPending, isError } = useQuest(questId);
   const { data: timeline } = useQuestTimeline(questId, entry?.quest.proofURI);
   const { successReturn, judgeReward } = useQuestRewardAmounts(
@@ -433,13 +408,15 @@ export default function QuestDetails({
 
         {isProofPeriodOpen && (
           <p className="quest-details__deadline-countdown" role="timer">
-            ДЕДЛАЙН ЧЕРЕЗ {formatDeadlineCountdown(quest.deadline - now)}
+            ДЕДЛАЙН ЧЕРЕЗ{" "}
+            {formatQuestCountdown(quest.deadline - now - elapsedSeconds)}
           </p>
         )}
 
         {isVotingOpen && (
           <p className="quest-details__voting-countdown" role="timer">
-            ГОЛОСОВАНИЕ ЕЩЁ {formatVotingCountdown(votingDeadline - now)}
+            ГОЛОСОВАНИЕ ЕЩЁ{" "}
+            {formatQuestCountdown(votingDeadline - now - elapsedSeconds)}
           </p>
         )}
 
