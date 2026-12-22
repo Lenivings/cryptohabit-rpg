@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
-import { useAccount } from "wagmi";
+import { useState } from "react";
+import { useAccount, useBlock } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import { questCategoryLabels, questStatuses } from "../types/quest";
 import VoteDialog from "../components/VoteDialog";
-import { useQuests, type QuestWithVotingDeadline } from "../hooks/useQuests";
+import {
+  formatQuestCountdown,
+  useQuestCountdown,
+  useQuests,
+  type QuestWithVotingDeadline,
+} from "../hooks/useQuests";
 import "../styles/judge-panel.css";
 import { GlitchTitle } from "../components/ui";
 
@@ -18,14 +23,10 @@ type ActiveVote = {
 // карточка получает время и признак уже поданного голоса
 type JudgingQuestProps = QuestWithVotingDeadline & {
   now: bigint;
+  elapsedSeconds: bigint;
   hasVoted: boolean;
   onOpenVote: () => void;
 };
-
-// сроки квестов хранятся в секундах
-function getCurrentTime() {
-  return BigInt(Math.floor(Date.now() / 1000));
-}
 
 // награда считается от ставки в минимальных единицах GOLD
 function getJudgeReward(stake: bigint) {
@@ -50,6 +51,7 @@ function JudgingQuest({
   quest,
   votingDeadline,
   now,
+  elapsedSeconds,
   hasVoted,
   onOpenVote,
 }: JudgingQuestProps) {
@@ -99,8 +101,7 @@ function JudgingQuest({
   });
 
   function handleOpenVote() {
-    // срок повторно проверяется прямо перед открытием окна
-    if (voteDisabled || getCurrentTime() >= votingDeadline) return;
+    if (voteDisabled) return;
 
     onOpenVote();
   }
@@ -165,6 +166,16 @@ function JudgingQuest({
         <span>{voteSummary}</span>
       </div>
 
+      {!voteDisabled && (
+        <p className="judge-card__vote-warning">
+          <span aria-hidden="true">⚠</span> Не проголосуешь, потеряешь XP
+          <span className="judge-card__vote-countdown">
+            Осталось{" "}
+            {formatQuestCountdown(votingDeadline - now - elapsedSeconds)}
+          </span>
+        </p>
+      )}
+
       {isVoting && !deadlinePassed && (
         <button
           className="judge-card__button"
@@ -188,20 +199,21 @@ type JudgePanelProps = {
 export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
   const { address, chainId } = useAccount();
 
+  // срок голосования проверяется по времени последнего блока выбранной сети
+  const { data: latestBlock, isError: hasBlockError } = useBlock({
+    chainId,
+    watch: Boolean(address && chainId !== undefined),
+    query: { enabled: Boolean(address && chainId !== undefined) },
+  });
+  const now = latestBlock?.timestamp;
+  const elapsedSeconds = useQuestCountdown(now, chainId);
+
   // загружаются квесты, где подключенный кошелек назначен судьей
   const { data: quests = [], isPending, isError } = useQuests("judge");
 
   // при открытии страницы выбраны квесты, которые ждут голоса
   const [filter, setFilter] = useState<JudgeFilter>("waiting");
-  const [now, setNow] = useState(getCurrentTime);
   const [activeVote, setActiveVote] = useState<ActiveVote | null>(null);
-
-  // время обновляется каждую секунду для проверки дедлайнов
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(getCurrentTime()), 1000);
-
-    return () => window.clearInterval(timer);
-  }, []);
 
   const judgeAddress = address?.toLowerCase();
   const scope = `${chainId}:${judgeAddress}`;
@@ -253,6 +265,7 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
   const waitingQuests = judgingQuests.filter(
     ({ quest, votingDeadline, hasVoted }) =>
       quest.status === questStatuses.ProofSubmitted &&
+      now !== undefined &&
       now < votingDeadline &&
       !hasVoted,
   );
@@ -263,7 +276,9 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
       quest.status === questStatuses.Completed ||
       quest.status === questStatuses.Failed ||
       quest.status === questStatuses.Expired ||
-      (quest.status === questStatuses.ProofSubmitted && now >= votingDeadline),
+      (quest.status === questStatuses.ProofSubmitted &&
+        now !== undefined &&
+        now >= votingDeadline),
   );
 
   const visibleQuests = {
@@ -350,47 +365,59 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
       {!address && <p>Подключи кошелёк, чтобы увидеть назначенные квесты.</p>}
       {address && isPending && <p>Загружаем квесты...</p>}
       {address && isError && <p>Не удалось загрузить квесты.</p>}
-
-      {address && !isPending && !isError && visibleQuests.length === 0 && (
-        <div className="judge-panel__empty">
-          <span className="judge-panel__empty-icon" aria-hidden="true">
-            ?
-          </span>
-
-          <h2 className="judge-panel__empty-title">{emptyMessage}</h2>
-
-          {filter === "waiting" && (
-            <p className="judge-panel__empty-text">
-              Когда игрок выберет тебя судьёй и отправит пруф, квест появится
-              здесь. Судьи, которые голосуют с большинством, получают 10%
-              ставки.
-            </p>
-          )}
-
-          <button
-            className="judge-panel__empty-button"
-            type="button"
-            onClick={onGoToBoard}
-          >
-            На доску квестов
-          </button>
-        </div>
+      {address && !isPending && !isError && now === undefined && (
+        <p>
+          {hasBlockError
+            ? "Не удалось получить время сети."
+            : "Загружаем время сети..."}
+        </p>
       )}
 
-      {visibleQuests.length > 0 && (
+      {address &&
+        !isPending &&
+        !isError &&
+        now !== undefined &&
+        visibleQuests.length === 0 && (
+          <div className="judge-panel__empty">
+            <span className="judge-panel__empty-icon" aria-hidden="true">
+              ?
+            </span>
+
+            <h2 className="judge-panel__empty-title">{emptyMessage}</h2>
+
+            {filter === "waiting" && (
+              <p className="judge-panel__empty-text">
+                Когда игрок выберет тебя судьёй и отправит пруф, квест появится
+                здесь. Судьи, которые голосуют с большинством, получают 10%
+                ставки.
+              </p>
+            )}
+
+            <button
+              className="judge-panel__empty-button"
+              type="button"
+              onClick={onGoToBoard}
+            >
+              На доску квестов
+            </button>
+          </div>
+        )}
+
+      {now !== undefined && visibleQuests.length > 0 && (
         <div className="judge-panel__grid">
           {visibleQuests.map((entry) => (
             <JudgingQuest
               key={`${scope}:${entry.id}`}
               {...entry}
               now={now}
+              elapsedSeconds={elapsedSeconds}
               onOpenVote={() => setActiveVote({ questId: entry.id, scope })}
             />
           ))}
         </div>
       )}
 
-      {activeQuest && (
+      {now !== undefined && activeQuest && (
         <VoteDialog
           key={`${scope}:${activeQuest.id}`}
           entry={activeQuest}
