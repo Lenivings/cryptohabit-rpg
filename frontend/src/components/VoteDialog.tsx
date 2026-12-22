@@ -15,7 +15,7 @@ type VoteDialogProps = {
 };
 
 // состояние окна передается в CSS через атрибут data-state
-type VotePhase = "wallet" | "pending" | "accepted" | "rejected";
+type VotePhase = "wallet" | "pending" | "accepted" | "rejected" | "unconfirmed";
 
 // подпись и цвет плашки зависят от текущего статуса квеста
 const voteStatusBadges = {
@@ -39,10 +39,14 @@ export default function VoteDialog({
   // true означает голос за, false - против, null - выбор еще не сделан
   const [selectedVote, setSelectedVote] = useState<boolean | null>(null);
 
-  // отказ в тестовом окне хранится отдельно от ошибки отправки
-  const [isRejected, setIsRejected] = useState(false);
-
-  const { mutate: vote, reset, isPending, isSuccess, isError } = useVote();
+  const {
+    mutate: vote,
+    reset,
+    isPending,
+    isError,
+    data: voteResult,
+    phase: transactionPhase,
+  } = useVote();
 
   // нативное окно открывается после появления в DOM и закрывается при удалении
   useEffect(() => {
@@ -56,14 +60,17 @@ export default function VoteDialog({
     };
   }, []);
 
-  // после начала отправки состояние запроса важнее выбранного варианта
+  // после начала отправки экран следует состоянию транзакции
+  // фаза wallet используется и для подтверждения выбора, и для ожидания кошелька
   let phase: VotePhase | undefined;
 
   if (isPending) {
-    phase = "pending";
-  } else if (isSuccess) {
+    phase = transactionPhase === "block" ? "pending" : "wallet";
+  } else if (voteResult?.status === "accepted") {
     phase = "accepted";
-  } else if (isRejected || isError) {
+  } else if (voteResult?.status === "unconfirmed") {
+    phase = "unconfirmed";
+  } else if (voteResult?.status === "cancelled" || isError) {
     phase = "rejected";
   } else if (selectedVote !== null) {
     phase = "wallet";
@@ -79,7 +86,12 @@ export default function VoteDialog({
 
   // учитываются статус квеста, срок и уже поданный голос
   const canVote =
-    isVoting && !deadlinePassed && !hasVoted && !isPending && !isSuccess;
+    isVoting &&
+    !deadlinePassed &&
+    !hasVoted &&
+    !isPending &&
+    phase !== "accepted" &&
+    phase !== "unconfirmed";
 
   // вариант можно выбрать при открытии окна и после неудачной попытки
   const canChooseVote =
@@ -134,17 +146,16 @@ export default function VoteDialog({
     // перед новым выбором сбрасывается состояние предыдущей попытки
     if (phase === "rejected") {
       reset();
-      setIsRejected(false);
     }
 
     setSelectedVote(support);
   }
 
   function confirmVote() {
-    // в текущем сценарии подтверждение кошелька имитируется кнопкой в окне
+    // после подтверждения выбора на странице запрос передается в кошелек
     if (!canVote || phase !== "wallet" || selectedVote === null) return;
 
-    // время повторно проверяется прямо перед отправкой
+    // окно использует время браузера, окончательный срок проверяется контрактом по времени блока
     const currentTime = BigInt(Math.floor(Date.now() / 1000));
     if (currentTime >= votingDeadline) return;
 
@@ -156,7 +167,7 @@ export default function VoteDialog({
       ref={dialogRef}
       className="vote-dialog"
       aria-labelledby="vote-dialog-title"
-      data-state={phase}
+      data-state={voteResult?.status === "cancelled" ? "cancelled" : phase}
       onCancel={(event) => {
         // Escape закрывает окно по тем же правилам, что и крестик
         event.preventDefault();
@@ -296,32 +307,35 @@ export default function VoteDialog({
       {phase === "wallet" && (
         <div className="vote-dialog__status">
           <p className="vote-dialog__status-title" role="status">
-            Подтверди в кошельке
+            {isPending ? "Подтверди в кошельке" : "Подтверди выбор"}
           </p>
 
           <p className="vote-dialog__status-text">
-            Нажми «Подтвердить», чтобы отправить голос «
-            {selectedVote ? "За" : "Против"}».
+            {isPending
+              ? "Запрос отправлен в кошелёк."
+              : `Ты выбрала голос «${selectedVote ? "За" : "Против"}».`}
           </p>
 
-          <div className="vote-dialog__status-actions">
-            <button
-              className="vote-dialog__status-action"
-              data-variant="primary"
-              type="button"
-              disabled={!canVote}
-              onClick={confirmVote}
-            >
-              Подтвердить
-            </button>
-            <button
-              className="vote-dialog__status-action"
-              type="button"
-              onClick={() => setIsRejected(true)}
-            >
-              Отклонить
-            </button>
-          </div>
+          {!isPending && (
+            <div className="vote-dialog__status-actions">
+              <button
+                className="vote-dialog__status-action"
+                data-variant="primary"
+                type="button"
+                disabled={!canVote}
+                onClick={confirmVote}
+              >
+                Подтвердить
+              </button>
+              <button
+                className="vote-dialog__status-action"
+                type="button"
+                onClick={() => setSelectedVote(null)}
+              >
+                Изменить выбор
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -397,15 +411,30 @@ export default function VoteDialog({
       )}
 
       {phase === "rejected" && (
-        <div className="vote-dialog__status" role="alert">
-          <p className="vote-dialog__status-title">Голос не отправлен</p>
-
-          <p className="vote-dialog__status-text">
-            {isRejected
-              ? "Ты отклонил(а) отправку голоса. Ничего не списано."
-              : "Во время отправки произошла ошибка."}
-            {canChooseVote && " Можно проголосовать ещё раз."}
+        <div
+          className="vote-dialog__status"
+          role={voteResult?.status === "cancelled" ? "status" : "alert"}
+        >
+          <p className="vote-dialog__status-title">
+            {voteResult?.status === "cancelled"
+              ? "Отменено"
+              : "Голос не отправлен"}
           </p>
+
+          {isError && (
+            <p className="vote-dialog__status-text">
+              Во время отправки произошла ошибка.
+            </p>
+          )}
+          {canChooseVote && (
+            <p className="vote-dialog__status-text">Выбери голос ещё раз.</p>
+          )}
+        </div>
+      )}
+
+      {voteResult?.status === "unconfirmed" && (
+        <div className="vote-dialog__status" role="status">
+          Сеть пока не вернула результат голосования. Хеш: {voteResult.hash}
         </div>
       )}
 

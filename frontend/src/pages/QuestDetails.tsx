@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
 import { formatUnits, isAddressEqual } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useBlock } from "wagmi";
 import QuestProgressResult from "../components/QuestProgressResult";
 import {
   AngledBanner,
@@ -50,10 +50,6 @@ const judgeVoteLabels = {
   missed: "Не голосовал",
 } as const;
 
-function getCurrentTime() {
-  return BigInt(Math.floor(Date.now() / 1000));
-}
-
 // остаток до дедлайна переводится из секунд в часы, минуты и секунды
 function formatDeadlineCountdown(secondsLeft: bigint) {
   // часы считаются целиком, поэтому после суток отсчет может показать 24:00:00
@@ -101,7 +97,16 @@ export default function QuestDetails({
   questId,
   onBackToBoard,
 }: QuestDetailsProps) {
-  const { address } = useAccount();
+  const { address, chainId } = useAccount();
+
+  // сроки сравниваются со временем последнего блока выбранной сети
+  const { data: latestBlock, isError: hasBlockError } = useBlock({
+    chainId,
+    watch: chainId !== undefined,
+    query: { enabled: chainId !== undefined },
+  });
+
+  const now = latestBlock?.timestamp;
   const { data: entry, isPending, isError } = useQuest(questId);
   const { data: timeline } = useQuestTimeline(questId, entry?.quest.proofURI);
   const { successReturn, judgeReward } = useQuestRewardAmounts(
@@ -112,7 +117,8 @@ export default function QuestDetails({
   const {
     mutate: submitProof,
     isPending: isSubmittingProof,
-    isSuccess: proofSubmitted,
+    data: proofResult,
+    phase: proofPhase,
     error: proofError,
     reset: resetProof,
   } = useSubmitProof();
@@ -120,25 +126,23 @@ export default function QuestDetails({
   const {
     mutate: finalizeQuest,
     isPending: isFinalizing,
-    isSuccess: questFinalized,
+    data: finalizeResult,
+    phase: finalizePhase,
     error: finalizeError,
   } = useFinalizeQuest();
 
-  const [now, setNow] = useState(getCurrentTime);
   const [proofDraft, setProofDraft] = useState("");
 
   // при ошибке загрузки запоминается адрес картинки для показа заглушки
   const [failedProofImage, setFailedProofImage] = useState<string | null>(null);
 
-  // описание хранится отдельно от ссылки на доказательство
-  const [proofDescriptionDraft, setProofDescriptionDraft] = useState("");
-  const [proofToConfirm, setProofToConfirm] = useState<string | null>(null);
   const [validationError, setValidationError] = useState("");
   const [copyStatus, setCopyStatus] = useState<"copied" | "error" | null>(null);
 
   // прогноз берется для автора до дедлайна пруфа или до конца голосования
   const previewPlayer =
     entry &&
+    now !== undefined &&
     ((entry.quest.status === questStatuses.Active &&
       now < entry.quest.deadline) ||
       (entry.quest.status === questStatuses.ProofSubmitted &&
@@ -148,13 +152,6 @@ export default function QuestDetails({
 
   const rewardPreview = useQuestRewardPreview(previewPlayer);
   const rewards = rewardPreview.data;
-
-  // время обновляется каждую секунду для проверки дедлайнов
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(getCurrentTime()), 1_000);
-
-    return () => window.clearInterval(timer);
-  }, []);
 
   function handleBackClick(event: MouseEvent<HTMLAnchorElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
@@ -196,11 +193,24 @@ export default function QuestDetails({
     );
   }
 
-  const { quest, votingDeadline, judgeVotes } = entry;
-  const createdAt = timeline?.createdAt;
+  if (now === undefined) {
+    return (
+      <section className="quest-details" aria-label="Страница квеста">
+        {backLink}
+        {hasBlockError ? (
+          <p role="alert">Не удалось загрузить время сети.</p>
+        ) : (
+          <p role="status">Загружаем время сети…</p>
+        )}
+      </section>
+    );
+  }
 
-  // до подключения транзакций тестовый пруф может храниться только в кеше
-  const proofSubmittedAt = timeline?.proofSubmittedAt ?? entry.proofSubmittedAt;
+  const { quest, votingDeadline, judgeVotes } = entry;
+
+  // даты создания и отправки пруфа берутся из блоков с событиями контракта
+  const createdAt = timeline?.createdAt;
+  const proofSubmittedAt = timeline?.proofSubmittedAt;
 
   // сумма ставки форматируется один раз для плашки и карточки судей
   const stakeLabel = `${formatUnits(quest.stake, 18)} GOLD`;
@@ -313,7 +323,6 @@ export default function QuestDetails({
 
   // форма доступна только автору активного квеста до дедлайна
   const canSubmitProof = isAuthor && isProofPeriodOpen;
-  const isAwaitingConfirmation = proofToConfirm !== null;
 
   async function handleCopyQuestLink() {
     // в ссылке сохраняется адрес текущего сайта и номер квеста
@@ -331,7 +340,13 @@ export default function QuestDetails({
   function handleProofSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!canSubmitProof || isSubmittingProof || isAwaitingConfirmation) return;
+    if (
+      !canSubmitProof ||
+      isSubmittingProof ||
+      proofResult?.status === "unconfirmed"
+    ) {
+      return;
+    }
 
     resetProof();
     setValidationError("");
@@ -343,56 +358,40 @@ export default function QuestDetails({
       return;
     }
 
-    if (getCurrentTime() >= quest.deadline) {
-      setValidationError("Срок подачи доказательства истёк.");
-      return;
-    }
-
-    // проверенная ссылка сохраняется до подтверждения
-    setProofToConfirm(proofURI);
+    // после проверки ссылки запрос сразу открывается в настоящем кошельке
+    submitProof({ questId, proofURI });
   }
 
-  function handleProofConfirm() {
-    if (proofToConfirm === null || isSubmittingProof) return;
-
-    setProofToConfirm(null);
-
-    // дедлайн повторно проверяется после ожидания подтверждения
-    if (getCurrentTime() >= quest.deadline) {
-      setValidationError("Срок подачи доказательства истёк.");
-      return;
-    }
-
-    submitProof({
-      questId,
-      proofURI: proofToConfirm,
-      proofDescription: proofDescriptionDraft,
-    });
-  }
-
-  function handleProofCancel() {
-    // ссылка в поле сохраняется для повторной попытки
-    setProofToConfirm(null);
-    setValidationError("Запрос отклонён в кошельке.");
-  }
-
-  // действие завершения используется в просроченных состояниях
-  // доступность определяется сроком и статусом квеста
+  // кнопка показывается после дедлайна, а результат остается виден после обновления квеста
   const finalizeControls =
-    canFinalize || isFinalizing || questFinalized || finalizeError ? (
+    canFinalize || isFinalizing || finalizeResult || finalizeError ? (
       <div className="quest-details__finalize">
         {canFinalize && (
           <button
             type="button"
-            disabled={isFinalizing}
+            disabled={isFinalizing || finalizeResult?.status === "unconfirmed"}
             onClick={() => finalizeQuest(questId)}
           >
             Завершить квест
           </button>
         )}
 
-        {isFinalizing && <p role="status">Завершаем квест…</p>}
-        {questFinalized && <p role="status">Квест завершён.</p>}
+        {finalizePhase === "wallet" && (
+          <p role="status">Подтверди завершение в кошельке.</p>
+        )}
+        {finalizePhase === "block" && <p role="status">Ждём блок…</p>}
+        {finalizeResult?.status === "finalized" && (
+          <p role="status">Квест завершён.</p>
+        )}
+        {finalizeResult?.status === "cancelled" && (
+          <p role="status">Отменено</p>
+        )}
+        {finalizeResult?.status === "unconfirmed" && (
+          <p role="status">
+            Сеть пока не вернула результат транзакции. Хеш:{" "}
+            {finalizeResult.hash}
+          </p>
+        )}
         {finalizeError && <p role="alert">{finalizeError.message}</p>}
       </div>
     ) : null;
@@ -544,7 +543,7 @@ export default function QuestDetails({
                   </dd>
                 </div>
 
-                {/* тестовые записи не содержат фактических изменений опыта и здоровья после закрытия */}
+                {/* когда доступно событие StatsChanged, изменения опыта и здоровья показаны в отдельном блоке результата */}
                 <div>
                   <dt>Опыт</dt>
                   <dd data-tone={isFailed ? "danger" : "xp"}>-</dd>
@@ -571,12 +570,6 @@ export default function QuestDetails({
         >
           <section className="quest-details__proof" hidden={hideProofPanel}>
             <h3>{canSubmitProof ? "Отправить пруф" : "Пруф"}</h3>
-
-            {quest.proofURI && entry.proofDescription && (
-              <p className="quest-details__proof-description">
-                {entry.proofDescription}
-              </p>
-            )}
 
             {quest.proofURI ? (
               <p>
@@ -626,20 +619,6 @@ export default function QuestDetails({
                 className="quest-details__proof-form"
                 onSubmit={handleProofSubmit}
               >
-                <label className="quest-details__proof-field">
-                  <span>Что сделано</span>
-                  <textarea
-                    className="quest-details__proof-control"
-                    name="proofDescription"
-                    value={proofDescriptionDraft}
-                    onChange={(event) =>
-                      setProofDescriptionDraft(event.target.value)
-                    }
-                    placeholder="Опиши коротко, что получилось за срок квеста..."
-                    disabled={isAwaitingConfirmation || isSubmittingProof}
-                  />
-                </label>
-
                 <div className="quest-details__proof-field">
                   <label htmlFor="quest-proof-uri">Ссылка на пруф</label>
                   <input
@@ -651,7 +630,9 @@ export default function QuestDetails({
                     onChange={(event) => setProofDraft(event.target.value)}
                     placeholder="https://..."
                     aria-describedby="quest-proof-hint"
-                    disabled={isAwaitingConfirmation || isSubmittingProof}
+                    disabled={
+                      isSubmittingProof || proofResult?.status === "unconfirmed"
+                    }
                   />
                   <p
                     className="quest-details__proof-hint"
@@ -665,27 +646,13 @@ export default function QuestDetails({
                 <button
                   className="quest-details__proof-submit"
                   type="submit"
-                  disabled={isAwaitingConfirmation || isSubmittingProof}
+                  disabled={
+                    isSubmittingProof || proofResult?.status === "unconfirmed"
+                  }
                 >
                   Отправить пруф
                 </button>
               </form>
-            )}
-
-            {/* выбор в кошельке имитируется кнопками на странице */}
-            {canSubmitProof && isAwaitingConfirmation && (
-              <fieldset>
-                <legend>Имитация подтверждения в кошельке</legend>
-                <p role="status">Подтверди в кошельке</p>
-
-                <button type="button" onClick={handleProofConfirm}>
-                  Подтвердить
-                </button>
-
-                <button type="button" onClick={handleProofCancel}>
-                  Отклонить
-                </button>
-              </fieldset>
             )}
 
             {isAuthor &&
@@ -693,8 +660,22 @@ export default function QuestDetails({
               proofDeadlinePassed &&
               !validationError && <p>Срок подачи доказательства истёк.</p>}
 
-            {isSubmittingProof && <p role="status">Ждём блок</p>}
-            {proofSubmitted && <p role="status">Доказательство отправлено.</p>}
+            {proofPhase === "wallet" && (
+              <p role="status">Подтверди отправку в кошельке.</p>
+            )}
+            {proofPhase === "block" && <p role="status">Ждём блок…</p>}
+            {proofResult?.status === "submitted" && (
+              <p role="status">Доказательство отправлено.</p>
+            )}
+            {proofResult?.status === "cancelled" && (
+              <p role="status">Отменено</p>
+            )}
+            {proofResult?.status === "unconfirmed" && (
+              <p role="status">
+                Сеть пока не вернула результат транзакции. Хеш:{" "}
+                {proofResult.hash}
+              </p>
+            )}
             {validationError && <p role="alert">{validationError}</p>}
             {proofError && <p role="alert">{proofError.message}</p>}
           </section>

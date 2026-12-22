@@ -89,8 +89,7 @@ const transactionButtonText = {
 
 export default function CreateQuestForm() {
   const { address, chainId } = useAccount();
-  const { progress, isPending, reset, start, confirm, cancel } =
-    useCreateQuest();
+  const { progress, isPending, reset, start } = useCreateQuest();
   const [validationError, setValidationError] = useState("");
   const [draft, setDraft] = useState(initialDraft);
   const [stakeInput, setStakeInput] = useState<string>();
@@ -244,10 +243,12 @@ export default function CreateQuestForm() {
 
   let submitLabel = "Создать квест";
 
-  // текст кнопки зависит от текущего шага и ответа кошелька
-  if (progress.phase === "wallet" || progress.phase === "block") {
+  // подпись отражает текущий шаг и ожидание кошелька или блока
+  if (progress.phase === "checking") {
+    submitLabel = "Проверяем срок…";
+  } else if (progress.phase === "wallet" || progress.phase === "block") {
     submitLabel = transactionButtonText[progress.step][progress.phase];
-  } else if (progress.phase === "error") {
+  } else if (progress.phase === "error" || progress.phase === "cancelled") {
     submitLabel = "Повторить создание";
   }
 
@@ -382,8 +383,11 @@ export default function CreateQuestForm() {
       return;
     }
 
-    // первый шаг запускается после проверки всех полей
-    start({ description, stake, deadline: BigInt(deadline), judges, category });
+    // форма очищается только после подтверждения создания квеста
+    void start(
+      { description, stake, deadline: BigInt(deadline), judges, category },
+      () => form.reset(),
+    );
   }
 
   return (
@@ -617,7 +621,10 @@ export default function CreateQuestForm() {
               <Button
                 type="submit"
                 disabled={
-                  hasLowLevelJudge || hasJudgeAtVoteLimit || !hasStakeLimits
+                  hasLowLevelJudge ||
+                  hasJudgeAtVoteLimit ||
+                  !hasStakeLimits ||
+                  progress.phase === "unconfirmed"
                 }
                 loading={isPending}
               >
@@ -633,31 +640,14 @@ export default function CreateQuestForm() {
           </p>
         )}
 
-        {/* кнопки имитируют выбор в кошельке и доступны при блокировке полей */}
-        {progress.phase === "wallet" && (
-          <fieldset>
-            <legend>Имитация подтверждения в кошельке</legend>
-            <button
-              type="button"
-              onClick={(event) => {
-                const form = event.currentTarget.form;
-
-                // форма очищается после завершения обоих шагов
-                confirm(() => form?.reset());
-              }}
-            >
-              Подтвердить
-            </button>
-            <button type="button" onClick={cancel}>
-              Отклонить
-            </button>
-          </fieldset>
-        )}
-
         {progress.phase === "error" && <p role="alert">{progress.message}</p>}
-        {progress.phase === "done" && (
-          <p role="status">Тестовое создание квеста завершено.</p>
+        {progress.phase === "cancelled" && <p role="status">Отменено</p>}
+        {progress.phase === "unconfirmed" && (
+          <p role="status">
+            Сеть пока не вернула результат транзакции. Хеш: {progress.hash}
+          </p>
         )}
+        {progress.phase === "done" && <p role="status">Квест создан.</p>}
       </div>
 
       <aside

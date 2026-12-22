@@ -1,106 +1,158 @@
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { isAddressEqual } from "viem";
-import { useAccount } from "wagmi";
-import { questStatuses, type QuestStatus } from "../types/quest";
-import { getQuestsQueryKey, type QuestWithVotingDeadline } from "./useQuests";
+import { BaseError, UserRejectedRequestError, type Hash } from "viem";
+import { useAccount, usePublicClient, useWriteContract } from "wagmi";
+import { hardhat, sepolia } from "wagmi/chains";
+import { readContractQueryKey } from "wagmi/query";
+import {
+  contractAddresses,
+  goldTokenAbi,
+  guildRewardsAbi,
+  questManagerAbi,
+} from "../config/contracts";
 
-// support определяет сторону голоса: true - за, false - против
+// контракт принимает id квеста и сторону голоса: true - за, false - против
 type VoteInput = {
   questId: bigint;
   support: boolean;
 };
 
+// интерфейс различает принятый голос, отказ и еще не известный результат
+type VoteResult =
+  | { status: "accepted" }
+  | { status: "cancelled" }
+  | { status: "unconfirmed"; hash: Hash };
+
 export function useVote() {
   const { address, chainId } = useAccount();
+  const client = usePublicClient({ chainId });
+  const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
 
-  // кеш квестов относится к текущей сети и подключенному кошельку
-  const queryKey = getQuestsQueryKey(chainId, address);
+  // отдельная фаза нужна, чтобы окно различало ожидание кошелька и ожидание блока
+  const [phase, setPhase] = useState<"wallet" | "block" | null>(null);
 
-  return useMutation({
-    mutationFn: async ({ questId, support }: VoteInput) => {
-      if (!address) {
-        throw new Error("Подключи кошелек.");
+  const deployment =
+    chainId === hardhat.id || chainId === sepolia.id
+      ? contractAddresses[chainId]
+      : undefined;
+  const questManager = deployment?.questManager;
+  const goldToken = deployment?.goldToken;
+  const guildRewards = deployment?.guildRewards;
+
+  const mutation = useMutation({
+    mutationFn: async ({
+      questId,
+      support,
+    }: VoteInput): Promise<VoteResult> => {
+      if (!address || chainId === undefined || !client || !questManager) {
+        throw new Error("QuestManager недоступен в выбранной сети.");
       }
 
-      // задержка имитирует ожидание блока до подключения контракта в #73
-      await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+      try {
+        // контракт проверяет, назначен ли аккаунт судьей и доступно ли ему голосование
+        setPhase("wallet");
+        const hash = await writeContractAsync({
+          account: address,
+          chainId,
+          address: questManager,
+          abi: questManagerAbi,
+          functionName: "vote",
+          args: [questId, support],
+        });
 
-      queryClient.setQueryData<QuestWithVotingDeadline[]>(
-        queryKey,
-        (quests) => {
-          // после ожидания квест берется из актуального кеша
-          const entry = quests?.find(({ id }) => id === questId);
-
-          if (!quests || !entry) {
-            throw new Error("Квест не найден.");
-          }
-
-          const { quest, judgeVotes } = entry;
-
-          // голос принимается только от судьи из списка квеста
-          if (!quest.judges.some((judge) => isAddressEqual(judge, address))) {
-            throw new Error("Голосовать может только назначенный судья.");
-          }
-
-          // повторный голос определяется по адресу без учета регистра
-          const judgeAddress = address.toLowerCase();
-          const hasVoted = Object.keys(judgeVotes ?? {}).some(
-            (voter) => voter.toLowerCase() === judgeAddress,
+        // после подписи ожидается квитанция, которая подтверждает запись голоса в блоке
+        setPhase("block");
+        const replacement = { cancelled: false, replaced: false };
+        const receipt = await client
+          .waitForTransactionReceipt({
+            hash,
+            onReplaced: ({ reason }) => {
+              replacement.cancelled = reason === "cancelled";
+              replacement.replaced = reason === "replaced";
+            },
+          })
+          .catch(() =>
+            client.getTransactionReceipt({ hash }).catch(() => undefined),
           );
 
-          if (hasVoted) {
-            throw new Error("Голос уже учтен.");
-          }
+        if (replacement.cancelled) {
+          return { status: "cancelled" };
+        }
 
-          // голосование доступно только после отправки пруфа
-          if (quest.status !== questStatuses.ProofSubmitted) {
-            throw new Error("Голосование по этому квесту недоступно.");
-          }
-
-          // срок проверяется после ожидания, поскольку за это время он мог истечь
-          const now = BigInt(Math.floor(Date.now() / 1000));
-
-          if (now >= entry.votingDeadline) {
-            throw new Error("Срок голосования истек.");
-          }
-
-          // увеличивается счетчик той стороны, за которую подан голос
-          const votesFor = quest.votesFor + (support ? 1n : 0n);
-          const votesAgainst = quest.votesAgainst + (support ? 0n : 1n);
-
-          // для большинства нужно больше половины голосов всех назначенных судей
-          const majority = BigInt(Math.floor(quest.judges.length / 2) + 1);
-
-          // статус меняется, если одна из сторон набрала большинство
-          let status: QuestStatus = quest.status;
-
-          if (votesFor >= majority) {
-            status = questStatuses.Completed;
-          } else if (votesAgainst >= majority) {
-            status = questStatuses.Failed;
-          }
-
-          // голос судьи, счетчики и статус сохраняются вместе в общем кеше
-          return quests.map((item) =>
-            item.id === questId
-              ? {
-                  ...item,
-                  judgeVotes: {
-                    ...judgeVotes,
-                    [address]: support ? "for" : "against",
-                  },
-                  quest: {
-                    ...item.quest,
-                    votesFor,
-                    votesAgainst,
-                    status,
-                  },
-                }
-              : item,
+        if (replacement.replaced) {
+          throw new Error(
+            "Транзакция была заменена другим действием в кошельке.",
           );
-        },
-      );
+        }
+
+        // без квитанции голос нельзя считать принятым или отправлять повторно
+        if (!receipt) {
+          return { status: "unconfirmed", hash };
+        }
+
+        if (receipt.status !== "success") {
+          throw new Error("Контракт не принял голос.");
+        }
+
+        // после блока перечитываются голоса и статус квеста, выставленный контрактом
+        const refreshQueries = [
+          queryClient.invalidateQueries({ queryKey: ["quests", chainId] }),
+          queryClient.invalidateQueries({
+            queryKey: ["quest-progress-result", chainId],
+          }),
+        ];
+
+        // голос большинства может завершить квест и изменить балансы участников
+        if (goldToken) {
+          refreshQueries.push(
+            queryClient.invalidateQueries({
+              queryKey: readContractQueryKey({
+                address: goldToken,
+                abi: goldTokenAbi,
+                chainId,
+                functionName: "balanceOf",
+              }),
+            }),
+          );
+        }
+
+        // если квест завершился, перечитываются характеристики участников этой сети
+        if (guildRewards) {
+          refreshQueries.push(
+            queryClient.invalidateQueries({
+              queryKey: readContractQueryKey({
+                address: guildRewards,
+                abi: guildRewardsAbi,
+                chainId,
+                functionName: "getStats",
+              }),
+            }),
+          );
+        }
+
+        await Promise.all(refreshQueries);
+
+        return { status: "accepted" };
+      } catch (error) {
+        // отказ кошелька может быть вложен в общую ошибку вызова
+        const wasRejected =
+          error instanceof UserRejectedRequestError ||
+          (error instanceof BaseError &&
+            error.walk(
+              (cause) => cause instanceof UserRejectedRequestError,
+            ) instanceof UserRejectedRequestError);
+
+        if (wasRejected) {
+          return { status: "cancelled" };
+        }
+
+        throw error;
+      } finally {
+        setPhase(null);
+      }
     },
   });
+
+  return { ...mutation, phase };
 }
