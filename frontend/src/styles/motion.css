@@ -1,6 +1,7 @@
 /* Основа анимаций (#80): общие длительности и кривые.
    Подключается в начале ui.css через @import, поэтому работает везде,
-   где есть UI-компоненты  */
+   где есть UI-компоненты; main.tsx трогать не нужно.
+   Цвета редкости и свечения - в theme.css (--rarity-*, --rarity-*-glow). */
 
 :root {
   /* длительности: короткий отклик, обычный переход, крупное движение */
@@ -25,5 +26,69 @@
     --dur-fast: 0ms;
     --dur-base: 0ms;
     --dur-slow: 0ms;
+  }
+}
+
+/* Переходы между экранами (#84)
+   withViewTransition (components/ui/viewTransition.ts) снимает старый
+   экран и рисует новый; здесь - как они сменяются */
+
+/* шапка - отдельный слой: при переходе не мигает и не уезжает */
+.app-header {
+  view-transition-name: app-header;
+}
+
+/* старый экран: короткий сдвиг-глитч с цветными краями и fade, 150 мс */
+::view-transition-old(root) {
+  animation: vt-glitch-out 150ms steps(3, end) both;
+}
+
+/* новый экран: появляется с подъёмом на 8px, 200 мс */
+::view-transition-new(root) {
+  animation: vt-rise-in 200ms var(--ease-out) both;
+}
+
+/* заголовок квеста перелетает из карточки на страницу и обратно */
+::view-transition-group(*) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-turn);
+}
+
+@keyframes vt-glitch-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+
+  33% {
+    transform: translateX(-4px);
+    filter: drop-shadow(3px 0 0 #ff3dcb) drop-shadow(-3px 0 0 #3df5ff);
+  }
+
+  66% {
+    opacity: 0.6;
+    transform: translateX(3px);
+  }
+
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes vt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* «уменьшить движение»: переходы не запускаются (withViewTransition),
+   а если запустятся - без движения */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
   }
 }

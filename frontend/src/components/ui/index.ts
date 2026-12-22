@@ -28,3 +28,4 @@ export { default as Portal } from "./Portal";
 export type { PortalSize } from "./Portal";
 export { default as SealedFlip } from "./SealedFlip";
 export { prefersReducedMotion, useReducedMotion } from "./useReducedMotion";
+export { questTitleTransitionName, withViewTransition } from "./viewTransition";

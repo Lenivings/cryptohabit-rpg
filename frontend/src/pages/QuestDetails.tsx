@@ -3,7 +3,12 @@ import { formatUnits, isAddressEqual } from "viem";
 import { useAccount, useBlock } from "wagmi";
 import QuestLoot from "../components/QuestLoot";
 import QuestProgressResult from "../components/QuestProgressResult";
-import { AngledBanner, HazardTape, StatusBadge } from "../components/ui";
+import {
+  AngledBanner,
+  HazardTape,
+  StatusBadge,
+  questTitleTransitionName,
+} from "../components/ui";
 import { canFinalizeQuest, useFinalizeQuest } from "../hooks/useFinalizeQuest";
 import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import {
@@ -350,7 +355,13 @@ export default function QuestDetails({
           </div>
 
           <div className="quest-details__title-line">
-            <h1 id="quest-details-title">{quest.description}</h1>
+            {/* то же имя перехода, что у заголовка карточки на доске */}
+            <h1
+              id="quest-details-title"
+              style={{ viewTransitionName: questTitleTransitionName(questId) }}
+            >
+              {quest.description}
+            </h1>
             {/* ставка - золотая скошенная плашка, у ничьей лавандовая */}
             <AngledBanner
               className="quest-details__stake"
