@@ -319,6 +319,19 @@
   font: 600 13px / 18px var(--sans);
 }
 
+/* предупреждение и оставшееся время показываются перед голосованием */
+.judge-card__vote-warning {
+  margin: 0;
+  color: var(--color-gold);
+  font: 600 13px / 18px var(--sans);
+}
+
+.judge-card__vote-countdown {
+  display: block;
+  color: var(--color-ink-muted);
+  font: 400 11px / 15px var(--mono);
+}
+
 @media (max-width: 900px) {
   .judge-panel__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
