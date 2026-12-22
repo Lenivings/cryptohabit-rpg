@@ -281,11 +281,17 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
         now >= votingDeadline),
   );
 
-  const visibleQuests = {
+  const filteredQuests = {
     waiting: waitingQuests,
     voted: votedQuests,
     closed: closedQuests,
   }[filter];
+
+  // у новых квестов id больше, сортируется копия списка
+  const visibleQuests = [...filteredQuests].sort((first, second) => {
+    if (first.id === second.id) return 0;
+    return first.id > second.id ? -1 : 1;
+  });
 
   // текст пустого списка зависит от выбранного фильтра
   const emptyMessage = {
