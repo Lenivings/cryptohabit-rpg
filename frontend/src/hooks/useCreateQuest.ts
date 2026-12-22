@@ -22,6 +22,7 @@ import {
   questManagerAbi,
 } from "../config/contracts";
 import type { Quest } from "../types/quest";
+import { getContractErrorMessage } from "../utils/contractErrors";
 
 // из формы передаются только поля, которые принимает createQuest
 type CreateQuestInput = Pick<
@@ -277,12 +278,7 @@ export function useCreateQuest() {
       } else {
         setProgress({
           phase: "error",
-          message:
-            error instanceof BaseError
-              ? error.shortMessage
-              : error instanceof Error
-                ? error.message
-                : "Не удалось создать квест.",
+          message: getContractErrorMessage(error, "Не удалось создать квест."),
         });
       }
     } finally {

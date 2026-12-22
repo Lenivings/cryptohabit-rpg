@@ -9,6 +9,7 @@ import {
   guildRewardsAbi,
   questManagerAbi,
 } from "../config/contracts";
+import { getContractErrorMessage } from "../utils/contractErrors";
 
 // контракт принимает id квеста и одну строку со ссылкой на доказательство
 type SubmitProofInput = {
@@ -149,8 +150,11 @@ export function useSubmitProof() {
           return { status: "cancelled" };
         }
 
-        // остальные ошибки передаются в форму через состояние мутации
-        throw error;
+        // в форму передается понятное сообщение, исходная ошибка сохраняется в cause
+        throw new Error(
+          getContractErrorMessage(error, "Не удалось отправить пруф."),
+          { cause: error },
+        );
       } finally {
         // подсказка ожидания убирается при любом исходе отправки
         setPhase(null);

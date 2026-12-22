@@ -9,6 +9,7 @@ import JudgePanel from "./pages/JudgePanel";
 import Profile from "./pages/Profile";
 import QuestBoard from "./pages/QuestBoard";
 import QuestDetails from "./pages/QuestDetails";
+import { useWatchQuestEvents } from "./hooks/useQuests";
 import "./styles/app-header.css";
 
 // порядок вкладок соответствует макету
@@ -35,6 +36,8 @@ function getHash() {
 
 export default function App() {
   const { address, isConnected, chain } = useAccount();
+
+  useWatchQuestEvents();
 
   // выбранная вкладка восстанавливается после обновления страницы
   const [activePage, setActivePage] = useState<PageDefinition>(() => {
