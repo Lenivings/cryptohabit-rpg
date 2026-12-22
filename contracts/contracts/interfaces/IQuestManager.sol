@@ -186,6 +186,12 @@ interface IQuestManager {
         address judge
     ) external view returns (uint256[] memory questIds);
 
+    /// @notice Проверяет, исчерпал ли судья дневной лимит голосований.
+    /// @dev Использует текущие сутки по часовому поясу UTC+8.
+    function hasReachedDailyVoteLimit(
+        address judge
+    ) external view returns (bool);
+
     /// @notice Возвращает продолжительность периода голосования в секундах.
     /// @dev В реализации VOTING_PERIOD должна быть представлена ​​как открытая константа.
     /// @return Продолжительность периода голосования (2 дня).
