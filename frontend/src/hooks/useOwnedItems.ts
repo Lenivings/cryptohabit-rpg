@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAccount, useReadContract } from "wagmi";
+import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { hardhat, sepolia } from "wagmi/chains";
 import {
   itemFromMetadata,
@@ -62,5 +62,50 @@ export function useOwnedItems() {
     (item) => (counts.get(item.id) ?? 0n) > 0n,
   );
 
-  return { owned, counts, refetch };
+  return {
+    owned,
+    catalog: allItems,
+    counts,
+    refetch,
+    isLoaded: balances !== undefined && allItems !== undefined,
+  };
+}
+
+export function useItemAwards() {
+  const { address: player, chainId } = useAccount();
+  const client = usePublicClient({ chainId });
+  const guildRewards =
+    chainId === hardhat.id || chainId === sepolia.id
+      ? contractAddresses[chainId].guildRewards
+      : undefined;
+
+  return useQuery({
+    // история наград хранится отдельно для каждого кошелька и деплоя
+    queryKey: ["item-awards", chainId, guildRewards, player],
+    enabled: Boolean(client && guildRewards && player),
+
+    queryFn: async () => {
+      if (!client || !guildRewards || !player) {
+        throw new Error("История наград недоступна в выбранной сети.");
+      }
+
+      const awards = await client.getContractEvents({
+        address: guildRewards,
+        abi: guildRewardsAbi,
+        eventName: "ItemAwarded",
+        args: { player },
+        fromBlock: 0n,
+        strict: true,
+      });
+
+      // сначала идут последние выдачи, в том числе внутри одного блока
+      return awards.sort((first, second) => {
+        if (first.blockNumber === second.blockNumber) {
+          return second.logIndex - first.logIndex;
+        }
+
+        return first.blockNumber < second.blockNumber ? 1 : -1;
+      });
+    },
+  });
 }

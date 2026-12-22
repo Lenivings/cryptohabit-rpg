@@ -2,6 +2,8 @@ import { formatUnits } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { hardhat, sepolia } from "wagmi/chains";
 import { contractAddresses, goldTokenAbi } from "../config/contracts";
+import { useItemAwards, useOwnedItems } from "../hooks/useOwnedItems";
+import { useQuests } from "../hooks/useQuests";
 import {
   usePreviewRewards,
   useProgressLimits,
@@ -9,8 +11,11 @@ import {
   useWatchPlayerStats,
 } from "../hooks/useStats";
 import "../styles/profile.css";
-import { GlitchTitle } from "../components/ui";
+import { questCategoryLabels, questStatuses } from "../types/quest";
+import { GlitchTitle, StatusBadge } from "../components/ui";
+import { useProfileQuestHistory } from "../hooks/useQuestProgressResult";
 
+// характеристики выводятся в порядке, заданном в макете профиля
 const profileAttributes = [
   "Дисциплина",
   "Фокус",
@@ -19,6 +24,23 @@ const profileAttributes = [
   "Мудрость",
   "Энергия",
 ];
+
+// знак зависит от изменения, а GOLD сохраняет дробную часть
+function formatHistoryChange(
+  value: bigint | undefined,
+  unit: "XP" | "HP" | "GOLD",
+) {
+  if (value === undefined) return "—";
+
+  const magnitude = value < 0n ? -value : value;
+  const amount =
+    unit === "GOLD"
+      ? formatUnits(magnitude, 18).replace(".", ",")
+      : magnitude.toString();
+  const sign = value > 0n ? "+" : value < 0n ? "−" : "";
+
+  return `${sign}${amount} ${unit}`;
+}
 
 type ProfileProps = {
   onOpenInventory: () => void;
@@ -42,6 +64,7 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
     query: { enabled: Boolean(address && goldTokenAddress) },
   });
 
+  // целая и дробная части форматируются отдельно, чтобы сохранить точность суммы
   let goldLabel = "—";
 
   if (goldBalance !== undefined) {
@@ -49,14 +72,66 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
     goldLabel = new Intl.NumberFormat("ru-RU").format(BigInt(whole));
 
     if (fraction) {
-      goldLabel += `,${fraction}`;
+      goldLabel += `.${fraction}`;
     }
   }
+
+  // текущие характеристики, прогноз и пределы шкал читаются из контракта
   const statsQuery = useStats();
   const previewQuery = usePreviewRewards();
   const limits = useProgressLimits();
 
-  // после изменения характеристик заново загружаются данные и прогноз
+  // для статистики профиля берутся квесты, созданные самим игроком
+  const { data: quests } = useQuests("player");
+
+  const historyQuery = useProfileQuestHistory(quests);
+  const history = historyQuery.data ?? [];
+
+  // инвентарь дает текущие остатки, а события наград - порядок получения
+  const { owned, counts, isLoaded: areItemsLoaded } = useOwnedItems();
+  const { data: itemAwards, isError: hasItemAwardsError } = useItemAwards();
+
+  // события уже отсортированы от новых к старым, Set убирает повторные выдачи
+  const recentItemIds = [
+    ...new Set((itemAwards ?? []).map(({ args }) => Number(args.itemId))),
+  ];
+
+  // по идентификатору награды находятся название, картинка и редкость предмета
+  const ownedItemsById = new Map(owned.map((item) => [item.id, item] as const));
+
+  // в профиле показываются до четырех последних видов предметов из инвентаря
+  const recentItems = recentItemIds
+    .flatMap((id) => {
+      const item = ownedItemsById.get(id);
+      return item ? [item] : [];
+    })
+    .slice(0, 4);
+
+  // в плитке успехов учитываются только квесты со статусом выполнен
+  const completedQuestCount = quests?.filter(
+    ({ quest }) => quest.status === questStatuses.Completed,
+  ).length;
+
+  // бонус каждого предмета умножается на количество его экземпляров
+  const attributeTotals = new Map<string, number>();
+
+  for (const item of owned) {
+    const count = Number(counts.get(item.id) ?? 0n);
+
+    for (const { label, value } of item.stats) {
+      const currentTotal = attributeTotals.get(label) ?? 0;
+      attributeTotals.set(label, currentTotal + value * count);
+    }
+  }
+
+  // общая шкала позволяет сравнивать характеристики между собой
+  // минимум 16 сохраняет пропорции полос при небольших бонусах
+  const attributeBarMax = Math.max(
+    16,
+    ...profileAttributes.map((label) => attributeTotals.get(label) ?? 0),
+  );
+
+  // после StatsChanged профиль заново читает характеристики и прогноз награды
   useWatchPlayerStats(() => {
     void statsQuery.refetch();
     void previewQuery.refetch();
@@ -66,7 +141,7 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
   const { data: preview } = previewQuery;
   const { xpPerLevel, maxHp } = limits;
 
-  // шкалы доступны после загрузки характеристик и пределов
+  // шкалы выводятся после загрузки значений и их пределов
   const canShowStats =
     stats !== undefined &&
     xpPerLevel !== undefined &&
@@ -76,9 +151,10 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
   const isStatsLoading = statsQuery.isLoading || limits.isLoading;
   const isStatsError = statsQuery.isError || limits.isError;
 
-  // полоса показывает только опыт внутри текущего уровня
+  // для полоски XP нужен остаток опыта внутри текущего уровня
   const levelXp = canShowStats ? stats.xp % xpPerLevel : 0n;
-  // подсказка подсвечивается, если осталось меньше 30 процентов HP
+
+  // подсказка о здоровье выделяется, если осталось меньше 30 процентов HP
   const isLowHp = canShowStats && stats.hp * 100n < maxHp * 30n;
   const shortAddress = address
     ? `${address.slice(0, 4)}…${address.slice(-4)}`
@@ -142,6 +218,7 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
                 max={Number(xpPerLevel)}
               />
 
+              {/* прогноз показывает XP для текущего уровня и здоровья игрока */}
               {preview && (
                 <p className="profile-progress__hint">
                   Сейчас за успех{" "}
@@ -204,18 +281,25 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
           <h2 id="profile-attributes-title">Характеристики</h2>
 
           <ul className="profile-attributes__list">
-            {profileAttributes.map((label) => (
-              <li className="profile-attributes__row" key={label}>
-                <span>{label}</span>
-                <progress
-                  className="profile-attributes__bar"
-                  value={0}
-                  max={1}
-                  aria-hidden="true"
-                />
-                <span className="profile-attributes__value">0</span>
-              </li>
-            ))}
+            {profileAttributes.map((label) => {
+              // после загрузки ноль означает, что у предметов нет такого бонуса
+              const total = attributeTotals.get(label) ?? 0;
+
+              return (
+                <li className="profile-attributes__row" key={label}>
+                  <span>{label}</span>
+                  <progress
+                    className="profile-attributes__bar"
+                    value={total}
+                    max={attributeBarMax}
+                    aria-hidden="true"
+                  />
+                  <span className="profile-attributes__value">
+                    {areItemsLoaded ? total : "—"}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
 
           <p className="profile-progress__hint">
@@ -223,21 +307,23 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
           </p>
         </section>
       </section>
+
       <div className="profile__side">
+        {/* до загрузки счетчиков показывается прочерк */}
         <dl className="profile-stats" aria-label="Статистика профиля">
           <div className="profile-stats__tile">
             <dt>Квестов</dt>
-            <dd>0</dd>
+            <dd>{quests?.length ?? "—"}</dd>
           </div>
 
           <div className="profile-stats__tile">
             <dt>Успешно</dt>
-            <dd data-tone="success">0</dd>
+            <dd data-tone="success">{completedQuestCount ?? "—"}</dd>
           </div>
 
           <div className="profile-stats__tile">
             <dt>Предметов</dt>
-            <dd data-tone="items">0</dd>
+            <dd data-tone="items">{areItemsLoaded ? owned.length : "—"}</dd>
           </div>
 
           <div className="profile-stats__tile">
@@ -245,6 +331,7 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
             <dd data-tone="gold">{goldLabel}</dd>
           </div>
         </dl>
+
         <section
           className="profile-recent"
           aria-labelledby="profile-recent-title"
@@ -261,9 +348,32 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
             </button>
           </header>
 
-          <p className="profile-progress__hint">
-            Пока нет полученных предметов.
-          </p>
+          {/* пустой список показывается после загрузки истории и инвентаря */}
+          {hasItemAwardsError ? (
+            <p className="profile-progress__hint">
+              Не удалось загрузить последние предметы.
+            </p>
+          ) : !areItemsLoaded || itemAwards === undefined ? (
+            <p className="profile-progress__hint">Загружаем предметы…</p>
+          ) : recentItems.length === 0 ? (
+            <p className="profile-progress__hint">
+              Пока нет полученных предметов.
+            </p>
+          ) : (
+            <ul className="profile-recent__items">
+              {recentItems.map((item) => (
+                <li className="profile-recent__item" key={item.id}>
+                  <div
+                    className="profile-recent__card"
+                    data-rarity={item.rarity}
+                  >
+                    <img src={item.image} alt="" />
+                  </div>
+                  <span>{item.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section
@@ -272,9 +382,51 @@ export default function Profile({ onOpenInventory }: ProfileProps) {
         >
           <h2 id="profile-history-title">История квестов</h2>
 
-          <p className="profile-progress__hint">
-            Пока нет завершённых квестов.
-          </p>
+          {historyQuery.isError ? (
+            <p className="profile-progress__hint">
+              Не удалось загрузить историю квестов.
+            </p>
+          ) : historyQuery.isPending ? (
+            <p className="profile-progress__hint">Загружаем историю…</p>
+          ) : history.length === 0 ? (
+            <p className="profile-progress__hint">
+              Пока нет завершённых квестов.
+            </p>
+          ) : (
+            <ul className="profile-history__list">
+              {history.map(({ id, quest, xpChange, hpChange, goldChange }) => (
+                <li
+                  className="profile-history__row"
+                  data-outcome={
+                    quest.status === questStatuses.Failed
+                      ? "failure"
+                      : undefined
+                  }
+                  key={id.toString()}
+                >
+                  <a className="profile-history__name" href={`#quest/${id}`}>
+                    {quest.description}
+                  </a>
+                  <span className="profile-history__category">
+                    {questCategoryLabels[quest.category]}
+                  </span>
+                  <StatusBadge status={quest.status} />
+                  <span className="profile-history__progress">
+                    <span data-stat="xp">
+                      {formatHistoryChange(xpChange, "XP")}
+                    </span>
+                    <span aria-hidden="true"> · </span>
+                    <span data-stat="hp">
+                      {formatHistoryChange(hpChange, "HP")}
+                    </span>
+                  </span>
+                  <span className="profile-history__gold">
+                    {formatHistoryChange(goldChange, "GOLD")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </section>

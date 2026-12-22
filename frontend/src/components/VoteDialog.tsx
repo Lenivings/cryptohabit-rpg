@@ -46,7 +46,68 @@ export default function VoteDialog({
     isError,
     data: voteResult,
     phase: transactionPhase,
+    transactionHash,
+    transactionUrl,
   } = useVote();
+
+  // ссылка доступна в сети с обозревателем, в Hardhat остается копируемый хеш
+  const [copyResult, setCopyResult] = useState<{
+    hash: string;
+    status: "copied" | "failed";
+  } | null>(null);
+
+  // результат копирования относится только к хешу текущей транзакции
+  const copyStatus =
+    copyResult?.hash === transactionHash ? copyResult?.status : undefined;
+
+  const shortTransactionHash = transactionHash
+    ? `${transactionHash.slice(0, 6)}…${transactionHash.slice(-4)}`
+    : "";
+
+  async function copyTransactionHash() {
+    if (!transactionHash) return;
+
+    try {
+      await navigator.clipboard.writeText(transactionHash);
+      setCopyResult({ hash: transactionHash, status: "copied" });
+    } catch {
+      setCopyResult({ hash: transactionHash, status: "failed" });
+    }
+  }
+
+  const transactionReference = transactionHash ? (
+    transactionUrl ? (
+      <a
+        className="vote-dialog__transaction"
+        href={transactionUrl}
+        target="_blank"
+        rel="noreferrer"
+        title={transactionHash}
+      >
+        tx {shortTransactionHash} ↗
+      </a>
+    ) : (
+      <>
+        <button
+          className="vote-dialog__transaction"
+          type="button"
+          title="Скопировать полный хеш"
+          aria-label="Скопировать хеш транзакции"
+          onClick={() => void copyTransactionHash()}
+        >
+          {copyStatus === "copied"
+            ? "Хеш скопирован"
+            : `tx ${shortTransactionHash}`}
+        </button>
+
+        {copyStatus === "failed" && (
+          <code className="vote-dialog__transaction-fallback">
+            {transactionHash}
+          </code>
+        )}
+      </>
+    )
+  ) : null;
 
   // нативное окно открывается после появления в DOM и закрывается при удалении
   useEffect(() => {
@@ -350,9 +411,8 @@ export default function VoteDialog({
             <div className="vote-dialog__progress-fill" />
           </div>
 
-          <p className="vote-dialog__status-text">
-            Ждём подтверждения отправки голоса.
-          </p>
+          <p className="vote-dialog__status-text">Ждём подтверждения сети.</p>
+          {transactionReference}
         </div>
       )}
 
@@ -397,6 +457,7 @@ export default function VoteDialog({
                 </>
               )}
             </p>
+            {transactionReference}
           </div>
 
           <button

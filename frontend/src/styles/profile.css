@@ -338,3 +338,150 @@
   color: var(--color-ink);
   font: 700 18px / 15px var(--heading);
 }
+
+/* награды выводятся квадратными карточками с подписью под рамкой */
+.profile-recent__items {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-recent__item {
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+  min-width: 0;
+  text-align: center;
+  font: 600 12px / 16px var(--sans);
+}
+
+.profile-recent__card {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid var(--rarity-common);
+  background: var(--color-bg);
+}
+
+.profile-recent__card[data-rarity="rare"] {
+  border-color: var(--rarity-rare);
+}
+
+.profile-recent__card[data-rarity="epic"] {
+  border-color: var(--rarity-epic);
+}
+
+.profile-recent__card img {
+  display: block;
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 480px) {
+  .profile-recent__items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* строки истории перестраиваются по ширине панели */
+.profile-history__list {
+  display: grid;
+  container-type: inline-size;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* в узкой панели название занимает всю ширину */
+.profile-history__row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 48px;
+  padding-block: var(--space-8);
+}
+
+.profile-history__row:not(:last-child) {
+  border-block-end: 2px solid var(--color-line);
+}
+
+.profile-history__name {
+  grid-column: 1 / -1;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  font: 700 14px / 15px var(--sans);
+  text-decoration: none;
+}
+
+.profile-history__name:hover,
+.profile-history__name:focus-visible {
+  text-decoration: underline;
+}
+
+.profile-history__category {
+  justify-self: start;
+  padding-inline: 5px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 3px;
+  background: rgb(11 10 20 / 70%);
+  color: var(--color-ink-muted);
+  font: 600 10px / 14px var(--heading);
+}
+
+/* третьим элементом строки идет плашка статуса */
+.profile-history__row > :nth-child(3) {
+  box-sizing: border-box;
+  justify-self: end;
+  border-width: 2px;
+  padding: 4px 8px;
+  line-height: 15px;
+}
+
+.profile-history__progress,
+.profile-history__gold {
+  overflow-wrap: anywhere;
+  font: 400 14px / 15px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-history__progress {
+  color: var(--color-neon-cyan);
+}
+
+.profile-history__gold {
+  color: var(--color-acid);
+  text-align: right;
+}
+
+.profile-history__row[data-outcome="failure"] .profile-history__progress,
+.profile-history__row[data-outcome="failure"] .profile-history__gold {
+  color: var(--color-danger);
+}
+
+/* одинаковые колонки выравнивают содержимое всех строк */
+@container (min-width: 560px) {
+  .profile-history__row {
+    grid-template-columns: minmax(0, 214px) 48px 86px 135px 100px;
+    column-gap: var(--space-16);
+  }
+
+  .profile-history__name {
+    grid-column: auto;
+  }
+
+  .profile-history__category {
+    justify-self: end;
+  }
+
+  .profile-history__progress {
+    text-align: right;
+  }
+}
