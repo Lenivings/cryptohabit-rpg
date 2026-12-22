@@ -13,18 +13,17 @@ import {
   contractAddresses,
   goldTokenAbi,
   guildRewardsAbi,
+  questManagerAbi,
 } from "../config/contracts";
 import { useCreateQuest } from "../hooks/useCreateQuest";
+import { useQuestRewardAmounts } from "../hooks/useQuests";
 import { Button, Chip, Field } from "./ui";
 import { questCategories, questCategoryLabels } from "../types/quest";
 
 // GOLD хранится в минимальных единицах с 18 знаками после запятой
 const goldDecimals = 18;
-const defaultStake = "30";
-const minStake = parseUnits(defaultStake, goldDecimals);
-const maxStake = parseUnits("60000", goldDecimals);
-const minJudgeReward = parseUnits("3", goldDecimals);
 const minJudgeLevel = 2n;
+const judgeLevelRequirement = `Судья должен быть от ${minJudgeLevel}-го уровня`;
 
 // варианты для формы берутся из того же списка, что и номера сфер
 const categoryOptions = Object.values(questCategories);
@@ -43,11 +42,6 @@ const judgePositions = [
 // одни и те же поля читаются для итога и при отправке формы
 function readQuestDraft(form: HTMLFormElement) {
   const data = new FormData(form);
-
-  // дробную ставку можно ввести через запятую или точку
-  const stakeText = String(data.get("stake") ?? "")
-    .trim()
-    .replace(",", ".");
   const categoryText = String(data.get("category") ?? "");
   const category = categoryOptions.find(
     (value) => String(value) === categoryText,
@@ -61,18 +55,25 @@ function readQuestDraft(form: HTMLFormElement) {
     .slice(0, judgeCount)
     .map((input) => input.value.trim());
 
-  return { stakeText, category, judgeCount, judges };
+  return { category, judgeCount, judges };
 }
 
 const initialDraft: ReturnType<typeof readQuestDraft> = {
-  stakeText: defaultStake,
   category: undefined,
   judgeCount: judgeCounts[0],
   judges: [],
 };
 
+// целая часть форматируется с разделением тысяч, дробная сохраняет исходную точность
+function formatGoldAmount(amount: bigint) {
+  const [whole, fraction] = formatUnits(amount, goldDecimals).split(".");
+  const formattedWhole = new Intl.NumberFormat("ru-RU").format(BigInt(whole));
+
+  return fraction ? `${formattedWhole},${fraction}` : formattedWhole;
+}
+
 function formatGold(amount: bigint) {
-  return `${formatUnits(amount, goldDecimals).replace(".", ",")} GOLD`;
+  return `${formatGoldAmount(amount)} GOLD`;
 }
 
 const transactionButtonText = {
@@ -92,6 +93,7 @@ export default function CreateQuestForm() {
     useCreateQuest();
   const [validationError, setValidationError] = useState("");
   const [draft, setDraft] = useState(initialDraft);
+  const [stakeInput, setStakeInput] = useState<string>();
 
   // адреса контрактов берутся из конфига выбранной сети
   const deployment =
@@ -100,6 +102,36 @@ export default function CreateQuestForm() {
       : undefined;
   const goldToken = deployment?.goldToken;
   const guildRewards = deployment?.guildRewards;
+
+  const questManager = deployment?.questManager;
+
+  // границы ставки читаются из QuestManager в сети подключенного кошелька
+  // значения постоянны для конкретного контракта, поэтому повторная загрузка не требуется
+  const stakeLimitOptions = {
+    address: questManager,
+    abi: questManagerAbi,
+    chainId,
+    query: { enabled: Boolean(questManager), staleTime: Infinity },
+  };
+
+  const minStakeQuery = useReadContract({
+    ...stakeLimitOptions,
+    functionName: "MIN_STAKE",
+  });
+
+  const maxStakeQuery = useReadContract({
+    ...stakeLimitOptions,
+    functionName: "MAX_STAKE",
+  });
+
+  const minStake = minStakeQuery.data;
+  const maxStake = maxStakeQuery.data;
+  const hasStakeLimits = minStake !== undefined && maxStake !== undefined;
+
+  // минимум подставляется до первого изменения поля, в том числе после сброса формы
+  const stakeInputValue =
+    stakeInput ??
+    (minStake === undefined ? "" : formatUnits(minStake, goldDecimals));
 
   // баланс читается из контракта GOLD в сети кошелька
   const { data: goldBalance } = useReadContract({
@@ -130,6 +162,41 @@ export default function CreateQuestForm() {
     query: { enabled: Boolean(guildRewards && judgeAddresses.length) },
   });
 
+  // для каждого введенного адреса запрашивается готовый ответ контракта о дневном лимите
+  const { data: judgeVoteLimits } = useReadContracts({
+    contracts: judgeAddresses.map(
+      (judge) =>
+        ({
+          address: questManager,
+          abi: questManagerAbi,
+          functionName: "hasReachedDailyVoteLimit",
+          args: [judge],
+          chainId,
+        }) as const,
+    ),
+    query: {
+      enabled: Boolean(questManager && judgeAddresses.length),
+      // ответ обновляется, чтобы учесть новые голоса и начало следующих суток
+      refetchInterval: 5_000,
+    },
+  });
+
+  // ответы привязываются к адресам в порядке запросов
+  // false означает, что лимит не исчерпан, undefined - ответ еще не получен или запрос завершился ошибкой
+  const judgeVoteLimitsByAddress = new Map(
+    judgeAddresses.map((judge, index) => {
+      const result = judgeVoteLimits?.[index]?.result;
+      return [
+        judge.toLowerCase(),
+        typeof result === "boolean" ? result : undefined,
+      ] as const;
+    }),
+  );
+
+  const hasJudgeAtVoteLimit = draft.judges.some(
+    (judge) => judgeVoteLimitsByAddress.get(judge.toLowerCase()) === true,
+  );
+
   // уровень сопоставляется с адресом, по которому выполнен запрос
   const judgeLevels = new Map(
     judgeAddresses.map((judge, index) => {
@@ -151,21 +218,25 @@ export default function CreateQuestForm() {
   const hasLowLevelJudge = lowLevelJudgeIndex !== -1;
   const lowLevelJudgePosition = judgePositions[lowLevelJudgeIndex];
 
-  // суммы считаются в минимальных единицах GOLD, как в контракте
-  const draftStake = stakeFormat.test(draft.stakeText)
-    ? parseUnits(draft.stakeText, goldDecimals)
+  // запятая и точка в поле ставки приводятся к одному формату перед разбором суммы
+  const normalizedStake = stakeInputValue.trim().replace(",", ".");
+  const draftStake = stakeFormat.test(normalizedStake)
+    ? parseUnits(normalizedStake, goldDecimals)
     : null;
+
+  // итог рассчитывается после загрузки границ из контракта и проверки ставки
   const summaryStake =
-    draftStake !== null && draftStake >= minStake && draftStake <= maxStake
+    hasStakeLimits &&
+    draftStake !== null &&
+    draftStake >= minStake &&
+    draftStake <= maxStake
       ? draftStake
       : null;
 
-  // успех возвращает ставку и 20% сверху, награда судье составляет от 3 GOLD
-  const successReturn =
-    summaryStake === null ? null : summaryStake + (summaryStake * 20n) / 100n;
-  const reward = summaryStake === null ? null : (summaryStake * 10n) / 100n;
-  const judgeReward =
-    reward === null ? null : reward < minJudgeReward ? minJudgeReward : reward;
+  // выплаты считаются по правилам контракта только для ставки в допустимом диапазоне
+  const { successReturn, judgeReward } = useQuestRewardAmounts(
+    summaryStake ?? undefined,
+  );
 
   // порог большинства считается по выбранному числу судей
   const { judgeCount } = draft;
@@ -183,7 +254,7 @@ export default function CreateQuestForm() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!address || isPending) return;
+    if (!address || isPending || !hasStakeLimits) return;
 
     // перед новой попыткой очищаются сообщения предыдущей
     reset();
@@ -192,7 +263,7 @@ export default function CreateQuestForm() {
     const form = event.currentTarget;
     const data = new FormData(form);
     const description = String(data.get("description") ?? "").trim();
-    const { stakeText, category, judgeCount, judges } = readQuestDraft(form);
+    const { category, judgeCount, judges } = readQuestDraft(form);
     const deadlineText = String(data.get("deadline") ?? "");
 
     if (!description) {
@@ -206,15 +277,19 @@ export default function CreateQuestForm() {
       return;
     }
 
-    if (!stakeFormat.test(stakeText)) {
-      setValidationError("Введи ставку числом, например 30 или 32,5.");
+    if (draftStake === null) {
+      setValidationError(
+        "Введи ставку числом. Дробную часть можно отделить точкой или запятой.",
+      );
       return;
     }
 
-    const stake = parseUnits(stakeText, goldDecimals);
+    const stake = draftStake;
 
     if (stake < minStake || stake > maxStake) {
-      setValidationError("Ставка должна быть от 30 до 60 000 GOLD.");
+      setValidationError(
+        `Ставка должна быть от ${formatGoldAmount(minStake)} до ${formatGoldAmount(maxStake)} GOLD.`,
+      );
       return;
     }
 
@@ -277,7 +352,7 @@ export default function CreateQuestForm() {
       if (
         levels.some((level) => level !== undefined && level < minJudgeLevel)
       ) {
-        setValidationError("У каждого судьи должен быть уровень 2 или выше.");
+        setValidationError(judgeLevelRequirement);
         return;
       }
 
@@ -285,6 +360,26 @@ export default function CreateQuestForm() {
         setValidationError("Уровни судей ещё не получены. Попробуй ещё раз.");
         return;
       }
+    }
+
+    // перед отправкой проверяются ответы для адресов, которые сейчас указаны в форме
+    // отправка прерывается при исчерпанном лимите или отсутствии ответа хотя бы по одному судье
+    const voteLimits = judges.map((judge) =>
+      judgeVoteLimitsByAddress.get(judge.toLowerCase()),
+    );
+
+    if (voteLimits.includes(true)) {
+      setValidationError(
+        "Судья исчерпал дневной лимит голосов. Замени его адрес.",
+      );
+      return;
+    }
+
+    if (voteLimits.includes(undefined)) {
+      setValidationError(
+        "Не удалось проверить дневной лимит всех судей. Попробуй ещё раз.",
+      );
+      return;
     }
 
     // первый шаг запускается после проверки всех полей
@@ -299,7 +394,12 @@ export default function CreateQuestForm() {
         // итог обновляется при изменении полей
         setDraft(readQuestDraft(event.currentTarget));
       }}
-      onReset={() => setDraft(initialDraft)}
+      onReset={() => {
+        setDraft(initialDraft);
+
+        // после сброса снова используется минимальная ставка из контракта
+        setStakeInput(undefined);
+      }}
     >
       <div className="create-quest__form">
         {/* поля блокируются, пока идет подтверждение или ожидание блока */}
@@ -359,11 +459,25 @@ export default function CreateQuestForm() {
               id="quest-stake"
               name="stake"
               inputMode="decimal"
-              defaultValue={defaultStake}
+              value={stakeInputValue}
+              onChange={(event) => setStakeInput(event.currentTarget.value)}
               suffix={<span className="create-quest__gold">GOLD</span>}
               hint={
                 <>
-                  <p>Минимум 30 GOLD, максимум 60 000 GOLD</p>
+                  {hasStakeLimits ? (
+                    <p>
+                      Минимум {formatGold(minStake)}, максимум{" "}
+                      {formatGold(maxStake)}
+                    </p>
+                  ) : (
+                    <p>
+                      {!questManager ||
+                      minStakeQuery.isError ||
+                      maxStakeQuery.isError
+                        ? "Не удалось получить границы ставки."
+                        : "Загружаем допустимый диапазон ставки…"}
+                    </p>
+                  )}
                   {goldBalance !== undefined && (
                     <p>На кошельке {formatGold(goldBalance)}</p>
                   )}
@@ -413,6 +527,8 @@ export default function CreateQuestForm() {
                   const level = judgeLevels.get(judge);
                   const isLowLevel =
                     level !== undefined && level < minJudgeLevel;
+                  const reachedVoteLimit = judgeVoteLimitsByAddress.get(judge);
+                  const hasJudgeError = isLowLevel || reachedVoteLimit === true;
                   const isOwnAddress = judge === address?.toLowerCase();
                   const isDuplicate =
                     draft.judges.filter(
@@ -421,6 +537,7 @@ export default function CreateQuestForm() {
                   const isEligible =
                     level !== undefined &&
                     level >= minJudgeLevel &&
+                    reachedVoteLimit === false &&
                     !isOwnAddress &&
                     !isDuplicate;
                   const errorId = `quest-judge-error-${index + 1}`;
@@ -433,29 +550,31 @@ export default function CreateQuestForm() {
                     >
                       <span aria-hidden="true">{index + 1}.</span>
 
-                      {/* подпись спрятана (видна только диктору), справа -
-                        ошибка уровня или галочка «судья подходит» */}
+                      {/* подпись доступна экранному диктору, справа показана причина ошибки или галочка
+                          галочка появляется после проверки уровня, лимита и допустимости адреса */}
                       <Field
                         label={`Адрес судьи ${index + 1}`}
                         hideLabel
                         name="judges"
                         aria-describedby={
-                          isLowLevel
+                          hasJudgeError
                             ? `quest-judges-hint ${errorId}`
                             : "quest-judges-hint"
                         }
-                        invalid={isLowLevel}
+                        invalid={hasJudgeError}
                         placeholder="0x… адрес судьи"
                         disabled={!isVisible}
                         mono
                         required
                         suffix={
-                          isLowLevel ? (
+                          hasJudgeError ? (
                             <span
                               className="create-quest__judge-error"
                               id={errorId}
                             >
-                              Ур.{String(level)} · нужен 2+
+                              {isLowLevel
+                                ? `Ур.${String(level)} · нужен ${String(minJudgeLevel)}+`
+                                : "Лимит голосов исчерпан"}
                             </span>
                           ) : isEligible ? (
                             <span className="create-quest__judge-check">
@@ -474,8 +593,13 @@ export default function CreateQuestForm() {
 
               {hasLowLevelJudge && (
                 <p className="create-quest__judges-warning" role="status">
-                  Судья должен быть не ниже 2-го уровня. Замени{" "}
-                  {lowLevelJudgePosition} судью
+                  {judgeLevelRequirement}. Замени {lowLevelJudgePosition} судью
+                </p>
+              )}
+
+              {hasJudgeAtVoteLimit && (
+                <p className="create-quest__judges-warning" role="status">
+                  Судья исчерпал дневной лимит голосов. Замени его адрес.
                 </p>
               )}
 
@@ -492,7 +616,9 @@ export default function CreateQuestForm() {
               {/* пока идёт транзакция, кнопка показывает загрузку */}
               <Button
                 type="submit"
-                disabled={hasLowLevelJudge}
+                disabled={
+                  hasLowLevelJudge || hasJudgeAtVoteLimit || !hasStakeLimits
+                }
                 loading={isPending}
               >
                 {submitLabel}
@@ -548,7 +674,7 @@ export default function CreateQuestForm() {
           <div>
             <dt>Успех: вернётся</dt>
             <dd data-tone="success">
-              {successReturn === null ? "—" : formatGold(successReturn)}
+              {successReturn === undefined ? "—" : formatGold(successReturn)}
             </dd>
           </div>
           <div>
@@ -574,7 +700,7 @@ export default function CreateQuestForm() {
           </div>
           <div>
             <dt>Награда судье</dt>
-            <dd>{judgeReward === null ? "—" : formatGold(judgeReward)}</dd>
+            <dd>{judgeReward === undefined ? "—" : formatGold(judgeReward)}</dd>
           </div>
         </dl>
 
