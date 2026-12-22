@@ -1,0 +1,269 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import InspectPortal from "./InspectPortal";
+import Portal from "./Portal";
+import SealedFlip from "./SealedFlip";
+import type { ItemData } from "./itemMetadata";
+import "../../styles/ui.css";
+
+// InventoryRing - двухэтажный 3D-цилиндр коллекции: два кольца по 10 карт
+// Видно верхнее кольцо целиком и краешек нижнего; кнопка ↓ опускает
+// взгляд на нижнее кольцо, ↑ возвращает наверх. Стрелки ← → крутят
+// кольцо, на которое сейчас смотрим.
+// Сами кольца непрерывно и плавно крутятся навстречу друг другу (оборот за 60 с), а когда мышка над
+// цилиндром - мягко тормозят и стоят. Задняя сторона кольца видна насквозь:
+// у закрытых карт там оборот «Неизвестный предмет».
+// Закрытый предмет - SealedFlip (клик переворачивает),
+// открытый - Portal Mini; 
+// клик открывает поверх карусели крупный портал InspectPortal 
+// ItemView в карусели не используется - он открывается из квадратиков коллекции под ней.
+
+export type InventorySlot = {
+  // номер токена ERC-1155 (1–20)
+  id: number;
+  // данные есть только у открытых предметов
+  item?: ItemData;
+};
+
+type InventoryRingProps = {
+  slots: InventorySlot[];
+  // остановить вращение (#, пока открыт ItemView коллекции)
+  paused?: boolean;
+  // сколько карт в одном кольце
+  perRing?: number;
+  className?: string;
+};
+
+// радиус кольца - то же число, что --ring-radius в ui.css
+const RING_RADIUS = 370;
+// скорость вращения: 6 гр. в секунду - полный оборот за 60 с
+const SPIN_DEG_PER_SEC = 6;
+// карта считается задней, когда повёрнута от зрителя больше чем на 90 гр.
+// (косинус её угла меньше 0)
+const BACK_FACING = 0;
+
+export default function InventoryRing({
+  slots,
+  paused = false,
+  perRing = 10,
+  className,
+}: InventoryRingProps) {
+  // режем ячейки на кольца по perRing: 1–10 сверху, 11–20 снизу
+  const rings: InventorySlot[][] = [];
+  for (let start = 0; start < slots.length; start += perRing) {
+    rings.push(slots.slice(start, start + perRing));
+  }
+  const ringCount = rings.length;
+  // угол между соседними картами: 360 гр. / 10 = 36 гр.
+  const angle = 360 / perRing;
+
+  // этаж, на который смотрим: 0 - верхний, 1 - нижний
+  const [row, setRow] = useState(0);
+  // предмет в крупном просмотре Inspect и карта, по которой кликнули
+  const [inspected, setInspected] = useState<{
+    item: ItemData;
+    origin: HTMLElement;
+  } | null>(null);
+
+  // spin - угол от постоянного вращения
+  // nudge / nudgeTarget - поворот трелками: nudge каждый кадр догоняет nudgeTarget, поэтому плавно.
+  // speed - текущая скорость (0…1): при наведении плавно падает до 0.
+  // Значения меняются 60 раз в секунду, поэтому хранятся в ref, а не в
+  // state: так React не перерисовывает компонент на каждом кадре
+  const spin = useRef<number[]>([]);
+  const nudge = useRef<number[]>([]);
+  const nudgeTarget = useRef<number[]>([]);
+  const speed = useRef(1);
+  const tracks = useRef<(HTMLDivElement | null)[]>([]);
+  const hovered = useRef(false);
+  const pausedRef = useRef(paused);
+
+  // кольца стоят, пока открыт ItemView снаружи или Inspect внутри
+  useEffect(() => {
+    pausedRef.current = paused || inspected !== null;
+  }, [paused, inspected]);
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const zeros = () => Array.from({ length: ringCount }, () => 0);
+    spin.current = zeros();
+    nudge.current = zeros();
+    nudgeTarget.current = zeros();
+
+    let frame = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      // сколько секунд прошло с прошлого кадра (не больше 0,1 -
+      // чтобы после неактивной вкладки кольцо не прыгало)
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+
+      // скорость плавно идёт к 1 (крутится) или к 0 (мышка над цилиндром,
+      // открыт ItemView, включено «уменьшить движение»)
+      const stop = hovered.current || pausedRef.current || reduceMotion.matches;
+      speed.current += ((stop ? 0 : 1) - speed.current) * Math.min(dt * 4, 1);
+
+      // верхнее кольцо крутится влево, нижнее вправо
+      spin.current = spin.current.map(
+        (value, index) =>
+          value +
+          (index % 2 === 0 ? -1 : 1) * SPIN_DEG_PER_SEC * speed.current * dt,
+      );
+      // поворот стрелками догоняет цель (при reduced-motion сразу)
+      const ease = reduceMotion.matches ? 1 : Math.min(dt * 6, 1);
+      nudge.current = nudge.current.map(
+        (value, index) => value + (nudgeTarget.current[index] - value) * ease,
+      );
+
+      tracks.current.forEach((track, index) => {
+        if (!track) return;
+        const turn = spin.current[index] + nudge.current[index];
+        track.style.transform = `translateZ(${-RING_RADIUS}px) rotateY(${turn}deg)`;
+
+        // Задние карты делаем inert - их нельзя навести, кликнуть и выбрать Tab
+        Array.from(track.children).forEach((slot, slotIndex) => {
+          const facing = Math.cos(((slotIndex * angle + turn) * Math.PI) / 180);
+          const back = facing < BACK_FACING;
+          const element = slot as HTMLElement;
+          if (element.inert !== back) element.inert = back;
+        });
+      });
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+
+    return () => cancelAnimationFrame(frame);
+  }, [ringCount, angle]);
+
+  // стрелки крутят только то кольцо, на которое смотрим
+  const turn = (direction: 1 | -1) => {
+    nudgeTarget.current[row] += direction * angle;
+  };
+
+  return (
+    <section
+      className={["ui-rings", className].filter(Boolean).join(" ")}
+      aria-label="Коллекция предметов"
+      // --ring-row: на какой этаж смотрим, по нему ui.css сдвигает сцену
+      style={{ "--ring-row": row } as CSSProperties}
+      // наведение мышкой останавливает вращение, уход - запускает снова
+      onMouseEnter={() => (hovered.current = true)}
+      onMouseLeave={() => (hovered.current = false)}
+    >
+      <div className="ui-rings__stage">
+        {/* scene сдвигается вверх на один этаж, когда смотрим вниз */}
+        <div className="ui-rings__scene">
+          {rings.map((ringSlots, ringIndex) => (
+            <div
+              key={ringIndex}
+              className="ui-rings__floor"
+              style={{ "--floor": ringIndex } as CSSProperties}
+              // этаж, на который не смотрим, недоступен с клавиатуры и мышки
+              inert={ringIndex !== row}
+            >
+              <div
+                className="ui-rings__track"
+                ref={(element) => {
+                  tracks.current[ringIndex] = element;
+                }}
+              >
+                {ringSlots.map((slot, index) => (
+                  <div
+                    key={slot.id}
+                    className="ui-rings__slot"
+                    // карта стоит на своём угле и вынесена на радиус
+                    style={
+                      { "--slot-angle": `${index * angle}deg` } as CSSProperties
+                    }
+                  >
+                    {slot.item ? (
+                      <OpenedCard
+                        item={slot.item}
+                        onOpen={(item, origin) =>
+                          setInspected({ item, origin })
+                        }
+                      />
+                    ) : (
+                      <SealedFlip />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ← → по бокам: крутят текущее кольцо */}
+      <button
+        type="button"
+        className="ui-rings__nav"
+        data-side="left"
+        aria-label="Повернуть кольцо назад"
+        onClick={() => turn(1)}
+      >
+        ←
+      </button>
+      <button
+        type="button"
+        className="ui-rings__nav"
+        data-side="right"
+        aria-label="Повернуть кольцо вперёд"
+        onClick={() => turn(-1)}
+      >
+        →
+      </button>
+
+      {/* ↑ появляется на нижнем этаже, ↓ - пока есть этаж ниже */}
+      {row > 0 && (
+        <button
+          type="button"
+          className="ui-rings__nav"
+          data-side="top"
+          aria-label="Показать верхнее кольцо"
+          onClick={() => setRow(row - 1)}
+        >
+          ↑
+        </button>
+      )}
+      {row < ringCount - 1 && (
+        <button
+          type="button"
+          className="ui-rings__nav"
+          data-side="bottom"
+          aria-label="Показать нижнее кольцо"
+          onClick={() => setRow(row + 1)}
+        >
+          ↓
+        </button>
+      )}
+
+      {inspected && (
+        <InspectPortal
+          item={inspected.item}
+          origin={inspected.origin}
+          onClose={() => setInspected(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+// открытый предмет: кнопка с Portal Mini внутри
+function OpenedCard({
+  item,
+  onOpen,
+}: {
+  item: ItemData;
+  onOpen: (item: ItemData, origin: HTMLElement) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="ui-ring-item"
+      aria-label={`${item.name}: открыть крупно`}
+      onClick={(event) => onOpen(item, event.currentTarget)}
+    >
+      <Portal item={item} />
+    </button>
+  );
+}
