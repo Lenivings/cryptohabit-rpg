@@ -6,14 +6,11 @@ import {
   useTransactionReceipt,
   useWaitForTransactionReceipt,
   useWriteContract,
+  useBlock,
 } from "wagmi";
 import { hardhat, sepolia } from "wagmi/chains";
 import { contractAddresses, goldTokenAbi } from "../config/contracts";
-
-// перевод времени из миллисекунд в секунды
-function getCurrentSecond() {
-  return Math.floor(Date.now() / 1000);
-}
+import { useDeviceNow } from "../hooks/useQuests";
 
 // остаток времени в формате ЧЧ:ММ:СС
 function formatCountdown(seconds: number) {
@@ -55,9 +52,6 @@ function formatNextClaim(claimTime: bigint, currentSecond: number) {
 
 export default function GoldWallet() {
   const { address, chainId } = useAccount();
-
-  // текущее время для отсчета до следующей выдачи
-  const [currentSecond, setCurrentSecond] = useState(getCurrentSecond);
 
   // положение подсказки зависит от свободного места над кнопкой
   const claimTooltipId = useId();
@@ -107,6 +101,15 @@ export default function GoldWallet() {
     chainId,
     query: { enabled: canReadGold },
   });
+
+  // срок выдачи сравнивается со временем последнего блока
+  const { data: latestBlock } = useBlock({
+    chainId,
+    watch: canReadGold,
+    query: { enabled: canReadGold },
+  });
+
+  const currentSecond = Number(useDeviceNow());
 
   // после отправки транзакции ее хеш используется для ожидания блока
   const {
@@ -165,9 +168,18 @@ export default function GoldWallet() {
   );
   const hasCooldown = remainingSeconds > 0;
 
-  // после выдачи кнопка заблокирована, пока отображается прежний срок
+  // таймер показывается после чтения срока выдачи и блока транзакции
+  const claimBlockNumber =
+    claimReceipt?.status === "success" ? claimReceipt.blockNumber : undefined;
+  const latestBlockNumber = latestBlock?.number;
+  const isWaitingForClaimBlock =
+    claimBlockNumber !== undefined &&
+    (typeof latestBlockNumber !== "bigint" ||
+      latestBlockNumber < claimBlockNumber);
+
   const isUpdatingClaimTime =
-    isClaimConfirmed && nextClaimTime === claimTimeBeforeSend;
+    isClaimConfirmed &&
+    (nextClaimTime === claimTimeBeforeSend || isWaitingForClaimBlock);
 
   // подтверждение показывается отдельно для каждой транзакции
   const [dismissedClaimHash, setDismissedClaimHash] =
@@ -188,18 +200,6 @@ export default function GoldWallet() {
 
     return () => window.clearTimeout(timer);
   }, [isClaimConfirmed, transactionHash]);
-
-  // отсчет обновляется раз в секунду до окончания ожидания
-  useEffect(() => {
-    if (!hasCooldown) return;
-
-    const timer = window.setInterval(() => {
-      setCurrentSecond(getCurrentSecond());
-    }, 1000);
-
-    // интервал очищается после окончания отсчета или закрытия компонента
-    return () => window.clearInterval(timer);
-  }, [hasCooldown]);
 
   useEffect(() => {
     // баланс обновляется после подтверждения транзакции
@@ -245,7 +245,6 @@ export default function GoldWallet() {
     }
 
     // прежний срок сохраняется для сравнения после подтверждения
-    setCurrentSecond(getCurrentSecond());
     setClaimTimeBeforeSend(nextClaimTime);
 
     // faucet начисляет 100 GOLD отправителю транзакции
@@ -267,7 +266,10 @@ export default function GoldWallet() {
 
   // таймер показывается после завершения выдачи
   const isShowingCooldown =
-    hasCooldown && !isClaimWaiting && !isShowingClaimSuccess;
+    hasCooldown &&
+    !isClaimWaiting &&
+    !isShowingClaimSuccess &&
+    !isUpdatingClaimTime;
 
   // доля прошедшего времени за сутки
   const claimIntervalSeconds = 24 * 60 * 60;
@@ -357,18 +359,6 @@ export default function GoldWallet() {
           </span>
         )}
       </span>
-
-      {hasClaimTimeError && (
-        <span className="app-header__claim-announcement" role="alert">
-          Не удалось проверить время следующей выдачи.
-        </span>
-      )}
-
-      {hasClaimError && (
-        <span className="app-header__claim-announcement" role="alert">
-          Не удалось получить GOLD. Попробуй еще раз.
-        </span>
-      )}
     </>
   );
 }

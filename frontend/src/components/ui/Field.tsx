@@ -11,9 +11,7 @@ import "../../styles/ui.css";
 
 type FieldOwnProps = {
   // подпись над полем (капсом)
-  label: ReactNode;
-  // подпись видна только экранному диктору (#, у списка судей)
-  hideLabel?: boolean;
+  label?: ReactNode;
   // серый текст под полем
   hint?: ReactNode;
   // текст ошибки под полем - рамка становится красной
@@ -45,7 +43,6 @@ export default function Field(props: FieldProps) {
   // свои настройки забираем, остальное (name, required…) уходит в controlProps
   const {
     label,
-    hideLabel = false,
     hint,
     error,
     invalid,
@@ -90,12 +87,11 @@ export default function Field(props: FieldProps) {
       data-mono={mono || undefined}
     >
       {/* клик по подписи ставит курсор в поле */}
-      <label
-        className={hideLabel ? "ui-sr-only" : "ui-field__label"}
-        htmlFor={controlId}
-      >
-        {label}
-      </label>
+      {label != null && (
+        <label className="ui-field__label" htmlFor={controlId}>
+          {label}
+        </label>
+      )}
 
       {/* рамка общая для поля и приписки справа, поэтому GOLD стоит внутри неё */}
       <div className="ui-field__box" data-error={hasError || undefined}>

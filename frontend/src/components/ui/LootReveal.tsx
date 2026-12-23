@@ -150,7 +150,7 @@ export default function LootReveal({
         </div>
 
         {/* итог квеста под картой: появляется после названия */}
-        <div className="ui-loot__stats" aria-live="polite">
+        <div className="ui-loot__stats">
           {showStats && stats && (
             <>
               <span data-tone="xp">

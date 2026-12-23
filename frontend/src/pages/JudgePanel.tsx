@@ -5,7 +5,7 @@ import { questCategoryLabels, questStatuses } from "../types/quest";
 import VoteDialog from "../components/VoteDialog";
 import {
   formatQuestCountdown,
-  useQuestCountdown,
+  useDeviceNow,
   useQuests,
   type QuestWithVotingDeadline,
 } from "../hooks/useQuests";
@@ -23,7 +23,6 @@ type ActiveVote = {
 // карточка получает время и признак уже поданного голоса
 type JudgingQuestProps = QuestWithVotingDeadline & {
   now: bigint;
-  elapsedSeconds: bigint;
   hasVoted: boolean;
   onOpenVote: () => void;
 };
@@ -51,7 +50,6 @@ function JudgingQuest({
   quest,
   votingDeadline,
   now,
-  elapsedSeconds,
   hasVoted,
   onOpenVote,
 }: JudgingQuestProps) {
@@ -170,8 +168,7 @@ function JudgingQuest({
         <p className="judge-card__vote-warning">
           <span aria-hidden="true">⚠</span> Не проголосуешь, потеряешь XP
           <span className="judge-card__vote-countdown">
-            Осталось{" "}
-            {formatQuestCountdown(votingDeadline - now - elapsedSeconds)}
+            Осталось {formatQuestCountdown(votingDeadline - now)}
           </span>
         </p>
       )}
@@ -205,8 +202,9 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
     watch: Boolean(address && chainId !== undefined),
     query: { enabled: Boolean(address && chainId !== undefined) },
   });
-  const now = latestBlock?.timestamp;
-  const elapsedSeconds = useQuestCountdown(now, chainId);
+
+  const deviceNow = useDeviceNow();
+  const now = latestBlock === undefined ? undefined : deviceNow;
 
   // загружаются квесты, где подключенный кошелек назначен судьей
   const { data: quests = [], isPending, isError } = useQuests("judge");
@@ -416,7 +414,6 @@ export default function JudgePanel({ onGoToBoard }: JudgePanelProps) {
               key={`${scope}:${entry.id}`}
               {...entry}
               now={now}
-              elapsedSeconds={elapsedSeconds}
               onOpenVote={() => setActiveVote({ questId: entry.id, scope })}
             />
           ))}

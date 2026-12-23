@@ -554,11 +554,8 @@ export default function CreateQuestForm() {
                     >
                       <span aria-hidden="true">{index + 1}.</span>
 
-                      {/* подпись доступна экранному диктору, справа показана причина ошибки или галочка
-                          галочка появляется после проверки уровня, лимита и допустимости адреса */}
                       <Field
-                        label={`Адрес судьи ${index + 1}`}
-                        hideLabel
+                        aria-label={`Адрес судьи ${index + 1}`}
                         name="judges"
                         aria-describedby={
                           hasJudgeError
@@ -581,11 +578,11 @@ export default function CreateQuestForm() {
                                 : "Лимит голосов исчерпан"}
                             </span>
                           ) : isEligible ? (
-                            <span className="create-quest__judge-check">
-                              <span aria-hidden="true">✓</span>
-                              <span className="create-quest__sr-only">
-                                Судья подходит
-                              </span>
+                            <span
+                              className="create-quest__judge-check"
+                              aria-hidden="true"
+                            >
+                              ✓
                             </span>
                           ) : undefined
                         }

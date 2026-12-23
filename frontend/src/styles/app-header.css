@@ -431,16 +431,6 @@
   visibility: hidden;
 }
 
-/* текст ошибки для экранного диктора */
-.app-header__claim-announcement {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* выделение кнопки при неподдерживаемой сети */
 .app-header__wallet-button--error {
   border-color: var(--color-danger);
