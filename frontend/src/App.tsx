@@ -1,6 +1,6 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useState, useSyncExternalStore } from "react";
-import { useAccount } from "wagmi";
+import { useAccount, useAccountEffect } from "wagmi";
 import GoldWallet from "./components/GoldWallet";
 import { withViewTransition } from "./components/ui";
 import CreateQuest from "./pages/CreateQuest";
@@ -9,6 +9,7 @@ import JudgePanel from "./pages/JudgePanel";
 import Profile from "./pages/Profile";
 import QuestBoard from "./pages/QuestBoard";
 import QuestDetails from "./pages/QuestDetails";
+import WelcomeCover from "./pages/WelcomeCover";
 import "./styles/app-header.css";
 
 // порядок вкладок соответствует макету
@@ -34,7 +35,7 @@ function getHash() {
 }
 
 export default function App() {
-  const { address, isConnected, chain } = useAccount();
+  const { address, isConnected, isReconnecting, chain } = useAccount();
 
   // выбранная вкладка восстанавливается после обновления страницы
   const [activePage, setActivePage] = useState<PageDefinition>(() => {
@@ -73,40 +74,55 @@ export default function App() {
     }
   }
 
-  // начальное сообщение отображается до подключения кошелька
-  let content = <p>Подключи кошелёк, чтобы вступить в гильдию</p>;
+  useAccountEffect({
+    onConnect({ isReconnected }) {
+      // новое подключение открывает доску, прямая ссылка сохраняет квест
+      if (!isReconnected && questId === null) {
+        selectPage(pages[0]);
+      }
+    },
+  });
 
-  if (isConnected) {
-    if (!chain) {
-      content = <p>Выбери Sepolia или Hardhat, чтобы открыть разделы</p>;
-    } else if (questId !== null) {
-      // карточка открывается по id из адреса страницы
-      content = (
-        <QuestDetails
-          key={`${chain.id}:${address}:${questId}`}
-          questId={questId}
-          onBackToBoard={() => selectPage(pages[0])}
-          onOpenInventory={() => selectPage(pages[2])}
-        />
-      );
-    } else if (isCreatingQuest) {
-      // при смене кошелька или сети форма открывается заново
-      content = (
-        <CreateQuest
-          key={`${chain.id}:${address}`}
-          onBackToBoard={() => selectPage(pages[0])}
-        />
-      );
-    } else if (activePage.label === "Судейство") {
-      content = <JudgePanel onGoToBoard={() => selectPage(pages[0])} />;
-    } else if (activePage.label === "Профиль") {
-      content = <Profile onOpenInventory={() => selectPage(pages[2])} />;
-    } else {
-      const Page = activePage.Component;
-      content = <Page />;
-    }
+  // пока восстанавливается кошелек без доступного адреса, обложка не нужна
+  if (isReconnecting && !isConnected) {
+    return <main aria-label="Восстановление подключения" aria-busy="true" />;
   }
 
+  // до подключения выводится только обложка, без шапки и меню
+  if (!isConnected) {
+    return <WelcomeCover />;
+  }
+
+  let content;
+
+  if (!chain) {
+    content = <p>Переключись на сеть Hardhat, чтобы открыть разделы.</p>;
+  } else if (questId !== null) {
+    // карточка открывается по id из адреса страницы
+    content = (
+      <QuestDetails
+        key={`${chain.id}:${address}:${questId}`}
+        questId={questId}
+        onBackToBoard={() => selectPage(pages[0])}
+        onOpenInventory={() => selectPage(pages[2])}
+      />
+    );
+  } else if (isCreatingQuest) {
+    // при смене кошелька или сети форма открывается заново
+    content = (
+      <CreateQuest
+        key={`${chain.id}:${address}`}
+        onBackToBoard={() => selectPage(pages[0])}
+      />
+    );
+  } else if (activePage.label === "Судейство") {
+    content = <JudgePanel onGoToBoard={() => selectPage(pages[0])} />;
+  } else if (activePage.label === "Профиль") {
+    content = <Profile onOpenInventory={() => selectPage(pages[2])} />;
+  } else {
+    const Page = activePage.Component;
+    content = <Page />;
+  }
   return (
     <>
       <header className="app-header">
