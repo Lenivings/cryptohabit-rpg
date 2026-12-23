@@ -33,7 +33,7 @@ async function main() {
     addresses["GameModule#QuestManager"],
   );
 
-  //предотвращаем перемотку времени при существующих квестах.
+  //предотвращаем повторную раздачу GOLD при существующих квестах.
   if ((await questManager.nextQuestId()) !== 1n) {
     throw new Error("Раздачу GOLD необходимо выполнить до создания квестов");
   }
@@ -51,42 +51,36 @@ async function main() {
 
   console.log("Начинаем раздачу GOLD");
 
-  //пополняем балансы игроков.
-  for (let round = 0; round < 10; round++) {
-    let claimed = false;
+  //пополняем балансы игроков без перемотки времени блокчейна.
+  for (const player of players) {
+    //получаем текущий баланс игрока.
+    const balance = await goldToken.balanceOf(player.address);
 
-    for (const player of players) {
-      const balance = await goldToken.balanceOf(player.address);
+    //рассчитываем недостающее количество GOLD.
+    const missing = targetBalance - balance;
 
-      //пропускаем уже пополненные аккаунты.
-      if (balance >= targetBalance) {
-        continue;
-      }
-
-      if (balance + faucetAmount > targetBalance) {
-        throw new Error(
-          "Баланс нельзя довести ровно до 1000 GOLD через faucet",
-        );
-      }
-
-      //проверяем время следующего получения GOLD.
-      const nextClaim = await goldToken.nextClaimTime(player.address);
-      const currentTime = await networkHelpers.time.latest();
-
-      if (nextClaim > BigInt(currentTime)) {
-        await networkHelpers.time.increaseTo(nextClaim);
-      }
-
-      //получаем 100 GOLD.
-      const tx = await goldToken.connect(player).faucet();
-      await tx.wait();
-
-      claimed = true;
+    //проверяем возможность точного пополнения баланса.
+    if (missing < 0n || missing % faucetAmount !== 0n) {
+      throw new Error("Баланс нельзя довести ровно до 1000 GOLD");
     }
 
-    if (!claimed) break;
+    //используем временные кошельки для получения GOLD.
+    for (let amount = 0n; amount < missing; amount += faucetAmount) {
+      //создаём временный тестовый кошелёк.
+      const donor = ethers.Wallet.createRandom().connect(ethers.provider);
 
-    console.log(`Раунд ${round + 1} завершён`);
+      //начисляем тестовый ETH для оплаты транзакций.
+      await networkHelpers.setBalance(donor.address, ethers.parseEther("1"));
+
+      //подключаем временный кошелёк к контракту.
+      const token = goldToken.connect(donor);
+
+      //получаем 100 GOLD через faucet.
+      await (await token.faucet()).wait();
+
+      //переводим полученные GOLD игроку.
+      await (await token.transfer(player.address, faucetAmount)).wait();
+    }
   }
 
   //проверяем итоговые балансы.
