@@ -48,6 +48,7 @@ export default function VoteDialog({
     reset,
     isPending,
     isError,
+    error: voteError,
     data: voteResult,
     phase: transactionPhase,
     transactionHash,
@@ -499,7 +500,7 @@ export default function VoteDialog({
 
           {isError && (
             <p className="vote-dialog__status-text">
-              Во время отправки произошла ошибка.
+              {voteError?.message ?? "Не удалось отправить голос."}
             </p>
           )}
           {canChooseVote && (

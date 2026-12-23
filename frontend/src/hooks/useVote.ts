@@ -10,6 +10,7 @@ import {
   guildRewardsAbi,
   questManagerAbi,
 } from "../config/contracts";
+import { getContractErrorMessage } from "../utils/contractErrors";
 
 // контракт принимает id квеста и сторону голоса: true - за, false - против
 type VoteInput = {
@@ -55,16 +56,19 @@ export function useVote() {
         // новая попытка начинается без хеша предыдущего голоса
         setTransactionHash(undefined);
 
-        // контракт проверяет, назначен ли аккаунт судьей и доступно ли ему голосование
-        setPhase("wallet");
-        const hash = await writeContractAsync({
+        const request = {
           account: address,
-          chainId,
           address: questManager,
           abi: questManagerAbi,
           functionName: "vote",
           args: [questId, support],
-        });
+        } as const;
+
+        // контракт проверяет голос перед запросом подписи
+        await client.simulateContract(request);
+
+        setPhase("wallet");
+        const hash = await writeContractAsync({ ...request, chainId });
 
         // хеш доступен сразу после отправки, пока сеть подтверждает голос
         setTransactionHash(hash);
@@ -158,7 +162,10 @@ export function useVote() {
           return { status: "cancelled" };
         }
 
-        throw error;
+        throw new Error(
+          getContractErrorMessage(error, "Не удалось отправить голос."),
+          { cause: error },
+        );
       } finally {
         setPhase(null);
       }

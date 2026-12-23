@@ -12,6 +12,7 @@ import {
 } from "../config/contracts";
 import { questStatuses } from "../types/quest";
 import type { QuestWithVotingDeadline } from "./useQuests";
+import { getContractErrorMessage } from "../utils/contractErrors";
 
 // проверка нужна интерфейсу для показа кнопки, решение о завершении принимает контракт
 export function canFinalizeQuest(
@@ -168,7 +169,10 @@ export function useFinalizeQuest() {
           return { status: "cancelled" };
         }
 
-        throw error;
+        throw new Error(
+          getContractErrorMessage(error, "Не удалось завершить квест."),
+          { cause: error },
+        );
       } finally {
         // подсказка ожидания убирается после любого результата
         setPhase(null);

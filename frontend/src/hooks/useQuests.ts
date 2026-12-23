@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BaseError,
   ContractFunctionRevertedError,
@@ -30,6 +30,68 @@ export function getQuestsQueryKey(
   return ["quests", chainId, address] as const;
 }
 
+// эти события меняют данные квестов на доске и в судействе
+const questUpdateEvents = new Set([
+  "QuestCreated",
+  "ProofSubmitted",
+  "Voted",
+  "QuestResolved",
+  "QuestExpired",
+]);
+
+const questUpdateEventsAbi = questManagerAbi
+  .filter((entry) => entry.type === "event")
+  .filter((event) => questUpdateEvents.has(event.name));
+
+export function useWatchQuestEvents() {
+  const { address, chainId } = useAccount();
+  const client = usePublicClient({ chainId });
+  const queryClient = useQueryClient();
+  const questManager =
+    chainId === hardhat.id || chainId === sepolia.id
+      ? contractAddresses[chainId].questManager
+      : undefined;
+
+  useEffect(() => {
+    if (!address || !client || !questManager) return;
+
+    const queryKey = getQuestsQueryKey(chainId, address);
+    let isWatching = true;
+
+    const stopWatching = client.watchBlockNumber({
+      emitOnBegin: true,
+      emitMissed: false,
+      onBlockNumber: async (blockNumber, previousBlockNumber) => {
+        // читаем весь диапазон, если между проверками появилось несколько блоков
+        const fromBlock =
+          previousBlockNumber !== undefined && previousBlockNumber < blockNumber
+            ? previousBlockNumber + 1n
+            : blockNumber;
+
+        const shouldRefresh = await client
+          .getLogs({
+            address: questManager,
+            events: questUpdateEventsAbi,
+            fromBlock,
+            toBlock: blockNumber,
+          })
+          .then((logs) => logs.length > 0)
+          // если логи недоступны, перечитываем текущее состояние квестов
+          .catch(() => true);
+
+        if (isWatching && shouldRefresh) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      },
+    });
+
+    return () => {
+      isWatching = false;
+      stopWatching();
+    };
+  }, [address, chainId, client, questManager, queryClient]);
+}
+
 function useQuestQuery<T>(
   select: (quests: QuestWithVotingDeadline[], address?: Address) => T,
   questId?: bigint,
@@ -58,7 +120,7 @@ function useQuestQuery<T>(
       }
 
       // списки, квесты и голоса читаются из состояния одного блока
-      const blockNumber = await client.getBlockNumber();
+      const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
       const contract = {
         address: questManager,
         abi: questManagerAbi,
