@@ -14,7 +14,7 @@ import { useQuestProgressResult } from "../hooks/useQuestProgressResult";
 import {
   formatQuestCountdown,
   useQuest,
-  useQuestCountdown,
+  useDeviceNow,
   useQuestRewardAmounts,
   useQuestTimeline,
 } from "../hooks/useQuests";
@@ -67,14 +67,18 @@ export default function QuestDetails({
     query: { enabled: chainId !== undefined },
   });
 
-  const now = latestBlock?.timestamp;
-  const elapsedSeconds = useQuestCountdown(now, chainId);
+  const deviceNow = useDeviceNow();
+  const now = latestBlock === undefined ? undefined : deviceNow;
+
   const { data: entry, isPending, isError } = useQuest(questId);
   const { data: timeline } = useQuestTimeline(questId, entry?.quest.proofURI);
   const { successReturn, judgeReward } = useQuestRewardAmounts(
     entry?.quest.stake,
   );
-  const { data: progressResult } = useQuestProgressResult(questId);
+  const { data: progressResult } = useQuestProgressResult(
+    questId,
+    entry?.quest.status,
+  );
 
   const {
     mutate: submitProof,
@@ -382,15 +386,13 @@ export default function QuestDetails({
 
         {isProofPeriodOpen && (
           <p className="quest-details__deadline-countdown" role="timer">
-            ДЕДЛАЙН ЧЕРЕЗ{" "}
-            {formatQuestCountdown(quest.deadline - now - elapsedSeconds)}
+            ДЕДЛАЙН ЧЕРЕЗ {formatQuestCountdown(quest.deadline - now)}
           </p>
         )}
 
         {isVotingOpen && (
           <p className="quest-details__voting-countdown" role="timer">
-            ГОЛОСОВАНИЕ ЕЩЁ{" "}
-            {formatQuestCountdown(votingDeadline - now - elapsedSeconds)}
+            ГОЛОСОВАНИЕ ЕЩЁ {formatQuestCountdown(votingDeadline - now)}
           </p>
         )}
 

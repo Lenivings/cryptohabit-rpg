@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAccount, useBlock } from "wagmi";
 import QuestCard from "../components/QuestCard";
 import { Button, Chip, GlitchTitle } from "../components/ui";
-import { useQuests } from "../hooks/useQuests";
+import { useDeviceNow, useQuests } from "../hooks/useQuests";
 import { questStatuses, type QuestStatus } from "../types/quest";
 import "../styles/quest-board.css";
 
@@ -43,7 +43,9 @@ export default function QuestBoard() {
     watch: chainId !== undefined,
     query: { enabled: chainId !== undefined },
   });
-  const now = latestBlock?.timestamp;
+
+  const deviceNow = useDeviceNow();
+  const now = latestBlock === undefined ? undefined : deviceNow;
 
   // сначала отбираются квесты выбранной вкладки
   const filteredQuests =

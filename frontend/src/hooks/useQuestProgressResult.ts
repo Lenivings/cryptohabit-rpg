@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { isAddressEqual, parseEventLogs } from "viem";
-import { useAccount, usePublicClient, useWatchContractEvent } from "wagmi";
+import { useAccount, usePublicClient } from "wagmi";
 import { hardhat } from "wagmi/chains";
 import {
   contractAddresses,
@@ -8,10 +8,13 @@ import {
   questManagerAbi,
   goldTokenAbi,
 } from "../config/contracts";
-import { questStatuses } from "../types/quest";
+import { questStatuses, type QuestStatus } from "../types/quest";
 import type { QuestWithVotingDeadline } from "./useQuests";
 
-export function useQuestProgressResult(questId: bigint) {
+export function useQuestProgressResult(
+  questId: bigint,
+  questStatus: QuestStatus | undefined,
+) {
   const { chainId } = useAccount();
   const client = usePublicClient({ chainId });
 
@@ -20,9 +23,17 @@ export function useQuestProgressResult(questId: bigint) {
     chainId === hardhat.id ? contractAddresses[chainId] : undefined;
   const questManagerAddress = deployment?.questManager;
   const guildRewardsAddress = deployment?.guildRewards;
-  const canRead = Boolean(client && questManagerAddress && guildRewardsAddress);
 
-  const resultQuery = useQuery({
+  // результат загружается после получения итогового статуса квеста
+  const canRead = Boolean(
+    client &&
+    questManagerAddress &&
+    guildRewardsAddress &&
+    (questStatus === questStatuses.Completed ||
+      questStatus === questStatuses.Failed),
+  );
+
+  return useQuery({
     // результаты разных квестов и деплоев хранятся отдельно
     queryKey: [
       "quest-progress-result",
@@ -96,21 +107,6 @@ export function useQuestProgressResult(questId: bigint) {
       };
     },
   });
-
-  // открытая страница перечитывает результат после закрытия этого квеста
-  useWatchContractEvent({
-    address: questManagerAddress,
-    abi: questManagerAbi,
-    chainId,
-    eventName: "QuestResolved",
-    args: { questId },
-    enabled: canRead && !resultQuery.data,
-    onLogs: () => {
-      void resultQuery.refetch();
-    },
-  });
-
-  return resultQuery;
 }
 
 export function useProfileQuestHistory(

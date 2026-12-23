@@ -347,16 +347,6 @@
   font: 600 12px / 18px var(--sans);
 }
 
-/* текст только для экранного диктора */
-.ui-sr-only {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /*  AngledBanner  */
 
 /* размеры по умолчанию - lg (44px): отступы 8×24, текст 22/28,

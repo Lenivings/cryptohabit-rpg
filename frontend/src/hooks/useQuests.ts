@@ -366,64 +366,22 @@ export function useQuestRewardAmounts(stake?: bigint) {
   return { successReturn, judgeReward };
 }
 
-type CountdownAnchor = {
-  blockTime: bigint;
-  startedAt: number;
-};
-
-// точка отсчета сохраняется при переходах между экранами
-const countdownAnchors = new Map<number, CountdownAnchor>();
-
-function readCountdownSample(
-  blockTime: bigint | undefined,
-  chainId: number | undefined,
-) {
-  if (chainId === undefined) return undefined;
-
-  const anchor = countdownAnchors.get(chainId);
-  if (!anchor || anchor.blockTime !== blockTime) return undefined;
-
-  return {
-    chainId,
-    blockTime: anchor.blockTime,
-    elapsedSeconds: BigInt(
-      Math.floor((performance.now() - anchor.startedAt) / 1000),
-    ),
-  };
+function getDeviceSecond() {
+  return BigInt(Math.floor(Date.now() / 1000));
 }
 
-export function useQuestCountdown(
-  blockTime: bigint | undefined,
-  chainId: number | undefined,
-) {
-  // при открытии экрана подхватывается уже прошедшее время
-  const [sample, setSample] = useState(() =>
-    readCountdownSample(blockTime, chainId),
-  );
+export function useDeviceNow() {
+  const [now, setNow] = useState(getDeviceSecond);
 
   useEffect(() => {
-    if (blockTime === undefined || chainId === undefined) return;
-
-    // время отсчета обновляется при получении нового блока сети
-    if (countdownAnchors.get(chainId)?.blockTime !== blockTime) {
-      countdownAnchors.set(chainId, {
-        blockTime,
-        startedAt: performance.now(),
-      });
-    }
-
     const timer = window.setInterval(() => {
-      setSample(readCountdownSample(blockTime, chainId));
+      setNow(getDeviceSecond());
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [blockTime, chainId]);
+  }, []);
 
-  if (!sample || sample.blockTime !== blockTime || sample.chainId !== chainId) {
-    return 0n;
-  }
-
-  return sample.elapsedSeconds;
+  return now;
 }
 
 export function formatQuestCountdown(secondsLeft: bigint) {

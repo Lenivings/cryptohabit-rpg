@@ -1,5 +1,11 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useAccount, useAccountEffect } from "wagmi";
 import GoldWallet from "./components/GoldWallet";
 import { withViewTransition } from "./components/ui";
@@ -60,22 +66,43 @@ export default function App() {
   // экран создания относится к вкладке доски квестов
   const selectedPage = isCreatingQuest ? pages[0] : activePage;
 
-  function selectPage(page: PageDefinition) {
-    const update = () => {
-      // выбранная вкладка запоминается для возврата после обновления
-      setActivePage(page);
-      window.sessionStorage.setItem("cryptohabit-rpg:active-page", page.label);
-    };
+  const selectPage = useCallback(
+    (page: PageDefinition) => {
+      const update = () => {
+        // выбранная вкладка запоминается для возврата после обновления
+        setActivePage(page);
+        window.sessionStorage.setItem(
+          "cryptohabit-rpg:active-page",
+          page.label,
+        );
+      };
 
-    // при выборе раздела закрывается экран квеста или формы;
-    // анимацию перехода тогда запустит смена адреса (subscribeToHash)
-    if (questId !== null || isCreatingQuest) {
-      update();
-      window.location.hash = "list";
-    } else {
-      withViewTransition(update);
+      // при выборе раздела закрывается карточка квеста или форма создания
+      if (questId !== null || isCreatingQuest) {
+        update();
+        window.location.hash = "list";
+      } else {
+        withViewTransition(update);
+      }
+    },
+    [questId, isCreatingQuest],
+  );
+
+  const previousWalletAddress = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!isConnected || isReconnecting || !address) return;
+
+    // первое подключение запоминается, чтобы при f5 сохранить открытую страницу
+    const previousAddress = previousWalletAddress.current;
+    const currentAddress = address.toLowerCase();
+    previousWalletAddress.current = currentAddress;
+
+    // при смене кошелька открывается доска нового игрока
+    if (previousAddress !== undefined && previousAddress !== currentAddress) {
+      selectPage(pages[0]);
     }
-  }
+  }, [address, isConnected, isReconnecting, selectPage]);
 
   useAccountEffect({
     onConnect({ isReconnected }) {
