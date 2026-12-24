@@ -201,6 +201,13 @@ export default function InventoryRing({
           const element = slot as HTMLElement;
           if (element.inert !== back) element.inert = back;
 
+          // блик едет по стеклу, пока карта проходит перед игроком:
+          // слева от центра он у левого края, справа - у правого
+          if (!back) {
+            const side = Math.sin(((slotIndex * angle + turn) * Math.PI) / 180);
+            element.style.setProperty("--glare", side.toFixed(3));
+          }
+
           // новая карта смотрит на игрока, и это этаж, на который смотрим
           const newId = element.dataset.newId;
           if (newId && index === rowRef.current && facing > FRONT_FACING) {
