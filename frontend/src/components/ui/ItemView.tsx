@@ -6,11 +6,11 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { rarityLabels, type ItemData } from "./itemMetadata";
 import Portal from "./Portal";
 import "../../styles/ui.css";
+import { usePortalTilt } from "./usePortalTilt";
 import { prefersReducedMotion } from "./useReducedMotion";
 
 // ItemView - крупный просмотр предмета поверх страницы (модальное окно).
@@ -45,8 +45,6 @@ type ItemViewProps = {
 
 // сколько очков занимает полную полоску
 const STAT_MAX = 44;
-// наклон портала за курсором, градусов в каждую сторону
-const TILT = 8;
 
 const reduceMotion = prefersReducedMotion;
 
@@ -76,6 +74,8 @@ export default function ItemView({
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
+  // наклон портала, только пока курсор над ним
+  usePortalTilt(portalRef, portalRef);
   // карта и фокус на момент открытия: сюда вернёмся при закрытии
   const [openedFrom] = useState(() => ({
     origin,
@@ -168,27 +168,6 @@ export default function ItemView({
     }
   }
 
-  // наклон портала: курсор слева - портал повёрнут влево, сверху - назад.
-  // Только мышью: на тач-экране и при reduced-motion наклона нет
-  function tilt(event: ReactPointerEvent<HTMLDivElement>) {
-    const slot = portalRef.current;
-    if (!slot || event.pointerType !== "mouse" || reduceMotion()) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - box.left) / box.width - 0.5;
-    const y = (event.clientY - box.top) / box.height - 0.5;
-    slot.style.setProperty("--tilt-x", `${-y * TILT * 2}deg`);
-    slot.style.setProperty("--tilt-y", `${x * TILT * 2}deg`);
-    // --px / --py (−0.5…0.5): параллакс слоёв внутри Portal
-    slot.style.setProperty("--px", x.toFixed(3));
-    slot.style.setProperty("--py", y.toFixed(3));
-  }
-
-  function resetTilt() {
-    for (const name of ["--tilt-x", "--tilt-y", "--px", "--py"]) {
-      portalRef.current?.style.removeProperty(name);
-    }
-  }
-
   return (
     // фон: затемнение + размытие; клик по самому фону закрывает окно
     <div
@@ -223,12 +202,7 @@ export default function ItemView({
           <div key={item.id} className="ui-item-view__content">
             {/* портал - общий компонент Portal, размер md (303×440);
                 переменные наклона ставятся на обёртку и наследуются */}
-            <div
-              ref={portalRef}
-              className="ui-item-view__portal"
-              onPointerMove={tilt}
-              onPointerLeave={resetTilt}
-            >
+            <div ref={portalRef} className="ui-item-view__portal">
               <Portal item={item} size="md" />
             </div>
 

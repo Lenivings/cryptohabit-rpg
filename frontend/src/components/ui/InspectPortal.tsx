@@ -1,19 +1,15 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Portal from "./Portal";
 import type { ItemData } from "./itemMetadata";
 import "../../styles/ui.css";
+import { usePortalTilt } from "./usePortalTilt";
 import { prefersReducedMotion } from "./useReducedMotion";
 
 // InspectPortal - крупный просмотр предмета из карусели (04 Screens)
 // Поверх страницы затемнение с размытием, по центру портал 430×625,
-// под ним кнопка «Закрыть». Портал появляется из глубины (комната
-// «углубляется»), наклоняется за курсором, слои двигаются с параллаксом.
+// под ним кнопка «Закрыть». Портал появляется плоским, как карта в кольце,
+// потом задняя стена отъезжает и открывается 3D-комната. Он наклоняется за
+// курсором (usePortalTilt), слои двигаются с параллаксом, ходит блик.
 // Esc, «Закрыть» или клик по фону закрывают; фокус возвращается на карту.
 // reduced-motion: появление fade 150 мс, без наклона
 
@@ -26,9 +22,6 @@ type InspectPortalProps = {
   onClose: () => void;
 };
 
-// наклон за курсором, градусов в каждую сторону
-const TILT = 8;
-
 const reduceMotion = prefersReducedMotion;
 
 export default function InspectPortal({
@@ -40,6 +33,7 @@ export default function InspectPortal({
   const portalRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [closing, setClosing] = useState(false);
+  usePortalTilt(portalRef);
   const [returnTo] = useState(() => origin);
 
   // фокус сразу на «Закрыть» - единственная кнопка окна
@@ -73,19 +67,6 @@ export default function InspectPortal({
     return () => window.removeEventListener("keydown", handleKey);
   }, []);
 
-  // наклон по положению курсора на всём экране
-  function tilt(event: ReactPointerEvent<HTMLDivElement>) {
-    const portal = portalRef.current;
-    // только мышью: на тач-экране и при reduced-motion наклона нет
-    if (!portal || event.pointerType !== "mouse" || reduceMotion()) return;
-    const x = event.clientX / window.innerWidth - 0.5;
-    const y = event.clientY / window.innerHeight - 0.5;
-    portal.style.setProperty("--tilt-x", `${-y * TILT * 2}deg`);
-    portal.style.setProperty("--tilt-y", `${x * TILT * 2}deg`);
-    portal.style.setProperty("--px", x.toFixed(3));
-    portal.style.setProperty("--py", y.toFixed(3));
-  }
-
   return (
     <div
       className="ui-inspect"
@@ -93,7 +74,6 @@ export default function InspectPortal({
       role="dialog"
       aria-modal="true"
       aria-label={`Предмет: ${item.name}`}
-      onPointerMove={tilt}
       onClick={(event) => {
         if (event.target === event.currentTarget) requestClose();
       }}

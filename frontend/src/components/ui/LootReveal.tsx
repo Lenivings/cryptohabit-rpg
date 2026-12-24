@@ -6,14 +6,16 @@ import CountUp from "./CountUp";
 import Portal from "./Portal";
 import type { ItemData } from "./itemMetadata";
 import "../../styles/ui.css";
+import { usePortalTilt } from "./usePortalTilt";
 import { prefersReducedMotion } from "./useReducedMotion";
 
 // LootReveal - анимация получения предмета поверх экрана
 // Открывается по кнопке «Открыть предмет» в итоге выполненного квеста.
 // Последовательность (~2,5 с, тайминги в ui.css, раздел LootReveal):
 //   0,0 с  фон затемняется
-//   0,3 с  портал цвета редкости выезжает из глубины, комната «углубляется»
-//   0,9 с  стеклянные панели разъезжаются вверх и вниз
+//   0,3 с  плоский портал цвета редкости выезжает из глубины
+//   0,9 с  задняя стена отъезжает, начинается 3D; стеклянные панели
+//          разъезжаются вверх и вниз
 //   1,3 с  предмет летит из глубины вперёд со вспышкой цвета редкости
 //          (эпический: вспышка дольше и лёгкая тряска портала)
 //   1,9 с  название и плашка редкости
@@ -64,6 +66,9 @@ export default function LootReveal({
   const [statsShown, setStatsShown] = useState(false);
   const [done, setDone] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
+  // портал покачивается и наклоняется за курсором, по стеклу ходит блик
+  const portalRef = useRef<HTMLDivElement>(null);
+  usePortalTilt(portalRef);
 
   // загрузка картинки до старта (decode ждёт, пока её можно нарисовать)
   useEffect(() => {
@@ -143,14 +148,14 @@ export default function LootReveal({
       }}
     >
       <div className="ui-loot__stage">
-        <div className="ui-loot__portal">
+        <div ref={portalRef} className="ui-loot__portal">
           <Portal item={item} size="lg" quest={quest} />
           {/* вспышка цвета редкости, когда предмет вылетает вперёд */}
           <span className="ui-loot__flash" aria-hidden="true" />
         </div>
 
         {/* итог квеста под картой: появляется после названия */}
-        <div className="ui-loot__stats">
+        <div className="ui-loot__stats" aria-live="polite">
           {showStats && stats && (
             <>
               <span data-tone="xp">

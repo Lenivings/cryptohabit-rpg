@@ -347,6 +347,16 @@
   font: 600 12px / 18px var(--sans);
 }
 
+/* текст только для экранного диктора */
+.ui-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /*  AngledBanner  */
 
 /* размеры по умолчанию - lg (44px): отступы 8×24, текст 22/28,
@@ -898,6 +908,11 @@
   perspective: 900px;
 }
 
+/* окно открылось - портал раскрывается из плоского */
+.ui-item-view__portal .ui-portal__face[data-face="back"] {
+  animation: ui-portal-deepen 0.9s var(--ease-turn) 0.25s backwards;
+}
+
 /* правая колонка */
 .ui-item-view__details {
   display: flex;
@@ -1067,6 +1082,7 @@
    окно появляется простым fade 150 мс (ItemView.tsx) */
 @media (prefers-reduced-motion: reduce) {
   .ui-item-view__content,
+  .ui-item-view__portal .ui-portal__face[data-face="back"],
   .ui-item-view__fill {
     animation: none;
   }
@@ -1382,13 +1398,26 @@
 
 /*  Portal  */
 
+/* раскрытие портала: задняя стена уезжает из окна вглубь. Двигается только
+   она и только через transform: остальные стены всё время стоят на месте
+   в полную длину, просто плоский портал закрывает их задней стеной.
+   Поэтому браузер ничего не перерисовывает, и движение плавное */
+@keyframes ui-portal-deepen {
+  from {
+    transform: translateZ(0);
+  }
+}
+
 /* --u - единица размера: все числа ниже из Figma для Mini (220×320),
    умноженные на --u. sm = 1px (карусель), md = 1.376px (ItemView,
    303×440), lg = 1.953px (Inspect, 430×625) */
 .ui-portal {
   --u: 1px;
   --item-color: var(--rarity-common);
-  /* глубина комнаты и перспектива: задняя стена выходит ~64% ширины окна */
+  /* где стоит задняя стена: 0 - прямо в окне (карта в кольце плоская, пока
+     на неё не нажали), 1 - на всей глубине комнаты (md и lg) */
+  --depth: 0;
+  /* глубина комнаты: у раскрытой задняя стена выходит ~64% ширины окна */
   --room-depth: calc(180 * var(--u));
 
   position: relative;
@@ -1405,20 +1434,22 @@
   );
   box-shadow: 0 0 calc(30 * var(--u))
     color-mix(in srgb, var(--item-color) 50%, transparent);
-  /* наклон за курсором: --tilt-x / --tilt-y ставит родитель (md, lg) */
+  /* наклон: --tilt-x / --tilt-y каждый кадр ставит usePortalTilt (md, lg),
+     он же сглаживает движение, поэтому transition на transform не нужен */
   transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   transition:
-    transform 0.15s ease-out,
     translate 0.2s ease-out,
     box-shadow 0.2s ease-out;
 }
 
 .ui-portal[data-size="md"] {
   --u: 1.376px;
+  --depth: 1;
 }
 
 .ui-portal[data-size="lg"] {
   --u: 1.953px;
+  --depth: 1;
 }
 
 .ui-portal[data-rarity="rare"] {
@@ -1447,7 +1478,6 @@
   perspective: calc(320 * var(--u));
   perspective-origin: calc(50% - var(--px, 0) * 60%)
     calc(50% - var(--py, 0) * 60%);
-  transition: perspective-origin 0.15s ease-out;
 }
 
 .ui-portal__box {
@@ -1456,22 +1486,49 @@
   transform-style: preserve-3d;
 }
 
-/* общая сетка граней: тонкие линии цвета редкости */
+/* Стены, пол и потолок. Линии нарочно не одинаковые: стена видна почти с
+   ребра, и чем дальше линия, тем сильнее она сжимается. Одинаковые линии
+   в 1px вдали тоньше пикселя, поэтому мерцают и «бегают». Здесь дальние
+   линии толще и стоят реже, края у всех мягкие, и на экране они выходят
+   примерно одной толщины.
+   --near  - направление от окна вглубь комнаты;
+   --along - поперёк него, вдоль края окна;
+   --w     - толщина поперечных линий */
 .ui-portal__face {
-  --grid: color-mix(in srgb, var(--item-color) 40%, transparent);
+  --grid: color-mix(in srgb, var(--item-color) 42%, transparent);
+  --w: calc(1.5 * var(--u));
 
   position: absolute;
   background:
-    repeating-linear-gradient(
-      0deg,
-      var(--grid) 0 1px,
-      transparent 1px calc(24 * var(--u))
+    /* к задней стене темнее */
+    linear-gradient(
+      var(--near),
+      transparent,
+      rgb(11 10 24 / 60%) calc(180 * var(--u))
     ),
+    /* поперечные линии на глубине 26, 58, 98 и 146 */
+    linear-gradient(
+        var(--near),
+        transparent calc(26 * var(--u) - var(--w) * 1.2),
+        var(--grid) calc(26 * var(--u)),
+        transparent calc(26 * var(--u) + var(--w) * 1.2),
+        transparent calc(58 * var(--u) - var(--w) * 1.45),
+        var(--grid) calc(58 * var(--u)),
+        transparent calc(58 * var(--u) + var(--w) * 1.45),
+        transparent calc(98 * var(--u) - var(--w) * 1.75),
+        var(--grid) calc(98 * var(--u)),
+        transparent calc(98 * var(--u) + var(--w) * 1.75),
+        transparent calc(146 * var(--u) - var(--w) * 2.2),
+        var(--grid) calc(146 * var(--u)),
+        transparent calc(146 * var(--u) + var(--w) * 2.2)
+      ),
+    /* линии, уходящие вглубь */
     repeating-linear-gradient(
-      90deg,
-      var(--grid) 0 1px,
-      transparent 1px calc(24 * var(--u))
-    ),
+        var(--along),
+        var(--grid) 0,
+        transparent calc(1.3 * var(--u)) calc(23.37 * var(--u)),
+        var(--grid) calc(24.67 * var(--u))
+      ),
     linear-gradient(#17134a, #0f0c2c);
 }
 
@@ -1486,7 +1543,26 @@
       transparent
     ),
     #0b0a18;
-  transform: translateZ(calc(var(--room-depth) * -1));
+  transform: translateZ(calc(var(--room-depth) * var(--depth) * -1));
+}
+
+/* у плоской карты стен не видно, в кольце их не рисуем. Если дать картам
+   в кольце глубину (--depth больше 0), это правило нужно убрать */
+.ui-portal[data-size="sm"] .ui-portal__face:not([data-face="back"]) {
+  display: none;
+}
+
+/* раскрывающийся портал: всё, что в нём двигается, заранее лежит на
+   видеокарте отдельными слоями и при движении не перерисовывается */
+.ui-portal:is([data-size="md"], [data-size="lg"]),
+.ui-portal:is([data-size="md"], [data-size="lg"])
+  :is(.ui-portal__face, .ui-portal__glare) {
+  will-change: transform;
+}
+
+.ui-portal:is([data-size="md"], [data-size="lg"])
+  :is(.ui-portal__art, .ui-portal__panel) {
+  will-change: transform, translate;
 }
 
 /* точки: сама картинка dot-tile.png служит маской, цвет - редкости */
@@ -1502,40 +1578,55 @@
    повёрнуты на 90 гр. вокруг своего края */
 .ui-portal__face[data-face="floor"],
 .ui-portal__face[data-face="ceiling"] {
+  --along: 90deg;
+
   left: 0;
   inline-size: 100%;
   block-size: var(--room-depth);
 }
 
 .ui-portal__face[data-face="floor"] {
+  --near: 0deg;
+
   bottom: 0;
   transform: rotateX(90deg);
   transform-origin: bottom;
 }
 
 .ui-portal__face[data-face="ceiling"] {
+  --near: 180deg;
+
   top: 0;
   transform: rotateX(-90deg);
   transform-origin: top;
 }
 
-/* боковые стены: высотой с окно, шириной в глубину комнаты */
+/* боковые стены: высотой с окно, шириной в глубину комнаты. Окно уже,
+   чем выше, поэтому они видны под более острым углом, чем пол, и линии
+   у них толще */
 .ui-portal__face[data-face="left"],
 .ui-portal__face[data-face="right"] {
+  --along: 0deg;
+  --w: calc(2.6 * var(--u));
+
   top: 0;
   inline-size: var(--room-depth);
   block-size: 100%;
 }
 
 .ui-portal__face[data-face="left"] {
+  --near: 90deg;
+
   left: 0;
-  transform: rotateY(-90deg);
+  transform: rotateY(90deg);
   transform-origin: left;
 }
 
 .ui-portal__face[data-face="right"] {
+  --near: 270deg;
+
   right: 0;
-  transform: rotateY(90deg);
+  transform: rotateY(-90deg);
   transform-origin: right;
 }
 
@@ -1554,7 +1645,6 @@
   );
   /* параллакс: предмет ближе задней стены, сдвигается меньше */
   translate: calc(var(--px, 0) * -8 * var(--u)) 0;
-  transition: translate 0.15s ease-out;
   animation: ui-portal-float 3s ease-in-out infinite;
 }
 
@@ -1566,6 +1656,23 @@
 
 .ui-portal:is([data-size="md"], [data-size="lg"]) .ui-portal__art {
   top: calc(87 * var(--u));
+}
+
+/* блик: косая светлая полоса, которая едет по стеклу. Слой втрое шире
+   окна и только сдвигается, поэтому браузер его не перерисовывает.
+   --glare от -1 до 1: в кольце его ставит InventoryRing (карта едет по
+   кругу, блик проходит по ней), в крупном портале он идёт за наклоном */
+.ui-portal__glare {
+  position: absolute;
+  inset: 0 -80%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgb(255 255 255 / 20%) 50%,
+    transparent 60%
+  );
+  pointer-events: none;
+  transform: translateX(calc(var(--glare, var(--px, 0) * 2) * 40%));
 }
 
 /* стеклянные панели 174px: название сверху, характеристики снизу */
@@ -1583,10 +1690,12 @@
   border-radius: calc(7.73 * var(--u));
   background: rgb(30 27 58 / 82%);
   text-align: center;
-  /* --lift - подъём на hover, --px - параллакс при наклоне */
-  translate: calc(var(--px, 0) * -12 * var(--u)) var(--lift, 0px);
+  /* --px - параллакс при наклоне; у плоской карты слои не расходятся.
+     --lift - подъём на hover, отдельно от параллакса: у него свой transition */
+  translate: calc(var(--px, 0) * var(--depth) * -12 * var(--u)) 0;
+  transform: translateY(var(--lift, 0px));
   transition:
-    translate 0.2s ease-out,
+    transform 0.2s ease-out,
     box-shadow 0.2s ease-out;
 }
 
@@ -1691,8 +1800,6 @@
   }
 
   .ui-portal,
-  .ui-portal__room,
-  .ui-portal__art,
   .ui-portal__panel,
   .ui-portal__tag {
     transition: none;
@@ -1735,13 +1842,35 @@
 }
 
 /* портал выплывает из глубины: сначала мелкий и полупрозрачный
-   (как кадры Inspect-2/3 с opacity 0.7), комната «углубляется» */
+   (как кадры Inspect-2/3 с opacity 0.7) */
 .ui-inspect__portal {
   animation: ui-inspect-in 0.6s var(--ease-out) backwards;
 }
 
-.ui-inspect__portal .ui-portal__box {
-  animation: ui-inspect-deepen 0.8s var(--ease-out) 0.1s backwards;
+/* сначала портал плоский, как карта в кольце, потом раскрывается */
+.ui-inspect__portal .ui-portal__face[data-face="back"] {
+  animation: ui-portal-deepen 0.9s var(--ease-turn) 0.2s backwards;
+}
+
+/* пока портал плоский, предмет крупнее: он «стоит у стекла», а потом
+   отъезжает вглубь вместе с комнатой */
+.ui-inspect__portal .ui-portal__art {
+  animation:
+    ui-inspect-art 0.9s var(--ease-turn) 0.2s backwards,
+    ui-portal-float 3s ease-in-out infinite;
+}
+
+@keyframes ui-inspect-art {
+  from {
+    scale: 1.2;
+  }
+}
+
+/* perspective прямо в transform: у родителя она на портал не действует,
+   между ними есть ещё одна обёртка */
+:is(.ui-inspect__portal, .ui-loot__portal) .ui-portal {
+  transform: perspective(1200px) rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg));
 }
 
 @keyframes ui-inspect-in {
@@ -1751,14 +1880,12 @@
   }
 }
 
-/* комната «углубляется»: сначала стены сплющены, потом уходят вглубь */
-@keyframes ui-inspect-deepen {
-  from {
-    transform: scaleZ(0.4);
-  }
+/* при закрытии портал снова становится плоским и уходит в глубину */
+.ui-inspect[data-closing] .ui-portal__face[data-face="back"] {
+  transform: translateZ(0);
+  transition: transform 0.25s ease-in;
 }
 
-/* при закрытии портал уходит обратно в глубину */
 .ui-inspect[data-closing] .ui-inspect__portal {
   transform: translateZ(-160px) scale(0.92);
   transition: transform 0.25s ease-in;
@@ -1821,7 +1948,8 @@
 /* «уменьшить движение»: только fade, без выплывания и наклона */
 @media (prefers-reduced-motion: reduce) {
   .ui-inspect__portal,
-  .ui-inspect__portal .ui-portal__box {
+  .ui-inspect__portal .ui-portal__face[data-face="back"],
+  .ui-inspect__portal .ui-portal__art {
     animation: none;
   }
 
@@ -1884,9 +2012,10 @@
   }
 }
 
-/* комната «углубляется»: стены сначала сплющены, потом уходят вглубь */
-.ui-loot .ui-portal__box {
-  animation: ui-inspect-deepen 0.8s var(--ease-out) 0.5s backwards;
+/* портал прилетает плоским, с бликом по стеклу; когда встал на место
+   (0,9 с), задняя стена отъезжает и открывается комната */
+.ui-loot .ui-portal__face[data-face="back"] {
+  animation: ui-portal-deepen 0.9s var(--ease-turn) 0.9s backwards;
 }
 
 /* стеклянные панели разъезжаются: сначала обе в центре карты,
